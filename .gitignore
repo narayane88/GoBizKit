@@ -1,0 +1,24 @@
+# Binaries and build outputs
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+dist/
+bin/
+
+# Local settings & runtime data
+*.enc.json
+settings.json
+bizkit-settings.json
+.env
+.env.local
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" role="img" aria-label="GoBizKit Modular Architecture Diagram">
+  <rect width="1120" height="420" rx="16" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="560" y="38" text-anchor="middle" fill="#0f172a" font-family="Inter,Segoe UI,sans-serif" font-size="20" font-weight="800">GoBizKit Architecture — Clean Core / UI Separation</text>
+  <text x="560" y="60" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="13">Core SDK packages use Go stdlib only · GoUILib v2.1.0 is imported strictly inside settingsui/ for UI rendering</text>
+
+  <!-- Host App Box -->
+  <rect x="40" y="84" width="1040" height="58" rx="10" fill="#0f172a"/>
+  <text x="560" y="110" text-anchor="middle" fill="#f8fafc" font-family="Inter,Segoe UI,sans-serif" font-size="15" font-weight="700">Your Host Go Application (Web net/http or GoUILib Desktop Window)</text>
+  <text x="560" y="130" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="12">go get github.com/narayane88/GoBizKit@v1.0.0   ·   Mount /settings/ OR embed RenderTab(state) into your own GoUILib shell</text>
+
+  <!-- Left Core Column -->
+  <rect x="40" y="166" width="660" height="146" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="60" y="192" fill="#0369a1" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700">Pure Go Stdlib Core (Zero UI Dependencies)</text>
+
+  <g font-family="Inter,Segoe UI,sans-serif">
+    <rect x="60" y="206" width="146" height="86" rx="8" fill="#f0f9ff" stroke="#7dd3fc"/>
+    <text x="133" y="232" text-anchor="middle" fill="#0c4a6e" font-size="13" font-weight="700">store/ + config/</text>
+    <text x="133" y="252" text-anchor="middle" fill="#475569" font-size="11">AES-256-GCM FileStore</text>
+    <text x="133" y="268" text-anchor="middle" fill="#475569" font-size="11">SQLStore · Memory</text>
+    <text x="133" y="284" text-anchor="middle" fill="#475569" font-size="11">Pluggable Store</text>
+
+    <rect x="218" y="206" width="146" height="86" rx="8" fill="#f0f9ff" stroke="#7dd3fc"/>
+    <text x="291" y="232" text-anchor="middle" fill="#0c4a6e" font-size="13" font-weight="700">email/</text>
+    <text x="291" y="252" text-anchor="middle" fill="#475569" font-size="11">STARTTLS / SMTPS</text>
+    <text x="291" y="268" text-anchor="middle" fill="#475569" font-size="11">MIME + Attachments</text>
+    <text x="291" y="284" text-anchor="middle" fill="#475569" font-size="11">6 HTML Templates</text>
+
+    <rect x="376" y="206" width="146" height="86" rx="8" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="449" y="232" text-anchor="middle" fill="#14532d" font-size="13" font-weight="700">whatsapp/</text>
+    <text x="449" y="252" text-anchor="middle" fill="#475569" font-size="11">All 11 /api/v1/* APIs</text>
+    <text x="449" y="268" text-anchor="middle" fill="#475569" font-size="11">Devices + Live QR</text>
+    <text x="449" y="284" text-anchor="middle" fill="#475569" font-size="11">Bulk + Queue + E.164</text>
+
+    <rect x="534" y="206" width="146" height="86" rx="8" fill="#eef2ff" stroke="#a5b4fc"/>
+    <text x="607" y="232" text-anchor="middle" fill="#312e81" font-size="13" font-weight="700">licensing/</text>
+    <text x="607" y="252" text-anchor="middle" fill="#475569" font-size="11">Activate / Validate</text>
+    <text x="607" y="268" text-anchor="middle" fill="#475569" font-size="11">MachineID + AMC</text>
+    <text x="607" y="284" text-anchor="middle" fill="#475569" font-size="11">FEAT_* + Grace Cache</text>
+  </g>
+
+  <!-- Right UI Column -->
+  <rect x="724" y="166" width="356" height="146" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="744" y="192" fill="#6d28d9" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700">Reusable UI Layer (settingsui/)</text>
+  <rect x="744" y="206" width="316" height="86" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
+  <text x="902" y="230" text-anchor="middle" fill="#4c1d95" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="700">Powered by GoUILib v2.1.0</text>
+  <text x="902" y="250" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">Overview · Email · WhatsApp (+QR) · License</text>
+  <text x="902" y="268" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">58 WCAG Themes · EN / हिन्दी / मराठी · CSRF</text>
+  <text x="902" y="286" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">Responsive 320px–4K · Mobile BottomNav</text>
+
+  <!-- External Services Row -->
+  <g font-family="Inter,Segoe UI,sans-serif" font-size="12.5" font-weight="700">
+    <rect x="218" y="344" width="146" height="48" rx="8" fill="#0ea5e9"/>
+    <text x="291" y="373" text-anchor="middle" fill="#ffffff">SMTP Relay</text>
+
+    <rect x="376" y="344" width="146" height="48" rx="8" fill="#16a34a"/>
+    <text x="449" y="373" text-anchor="middle" fill="#ffffff">wa.bizflash.in</text>
+
+    <rect x="534" y="344" width="146" height="48" rx="8" fill="#4f46e5"/>
+    <text x="607" y="373" text-anchor="middle" fill="#ffffff">bizflash.in</text>
+
+    <rect x="744" y="344" width="316" height="48" rx="8" fill="#6d28d9"/>
+    <text x="902" y="373" text-anchor="middle" fill="#ffffff">github.com/narayane88/GoUILib</text>
+  </g>
+
+  <!-- Connectors -->
+  <g stroke="#64748b" stroke-width="1.6" fill="none">
+    <path d="M 370 142 L 370 166"/>
+    <path d="M 902 142 L 902 166"/>
+    <path d="M 700 248 L 724 248"/>
+    <path d="M 291 292 L 291 344"/>
+    <path d="M 449 292 L 449 344"/>
+    <path d="M 607 292 L 607 344"/>
+    <path d="M 902 292 L 902 344"/>
+  </g>
+</svg>

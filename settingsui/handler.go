@@ -1,0 +1,611 @@
+package settingsui
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	gobizkit "github.com/narayane88/GoBizKit"
+	"github.com/narayane88/GoBizKit/config"
+	"github.com/narayane88/GoBizKit/licensing"
+	"github.com/narayane88/GoBizKit/whatsapp"
+	"github.com/narayane88/GoUILib/core"
+	"github.com/narayane88/GoUILib/i18n"
+	"github.com/narayane88/GoUILib/render/web"
+	"github.com/narayane88/GoUILib/theme"
+)
+
+const csrfCookieName = "gobizkit_csrf"
+
+// Options customizes the reusable GoBizKit settings UI.
+// Host apps already using GoUILib directly may pass their own Themes, Catalog,
+// and Renderer so styling, language, and cookies remain unified.
+type Options struct {
+	BasePath     string         // URL mount prefix, default "/settings"
+	AppName      string         // Brand title in Navbar, default "GoBizKit Settings"
+	BackURL      string         // Optional "Back to App" button URL
+	BackLabel    string         // Optional custom back label
+	DefaultTheme string         // Optional GoUILib theme ID (e.g. "cobalt", "studio", "dusk")
+	GoogleFonts  bool           // Opt-in Noto Sans Devanagari + Inter CDN
+	Themes       *theme.Manager // Optional host-owned GoUILib theme.Manager
+	Catalog      *i18n.Catalog  // Optional host-owned GoUILib i18n.Catalog
+	Renderer     *web.Renderer  // Optional host-owned GoUILib web.Renderer
+}
+
+// UI exposes both a standalone mountable http.Handler and embeddable GoUILib panels.
+type UI struct {
+	kit      *gobizkit.Manager
+	opts     Options
+	themes   *theme.Manager
+	catalog  *i18n.Catalog
+	renderer *web.Renderer
+}
+
+// New creates a reusable settings UI controller backed by kit.
+func New(kit *gobizkit.Manager, opts ...Options) *UI {
+	var o Options
+	if len(opts) > 0 {
+		o = opts[0]
+	}
+	o.BasePath = strings.TrimRight(strings.TrimSpace(o.BasePath), "/")
+	if o.BasePath == "" {
+		o.BasePath = "/settings"
+	}
+	if o.AppName == "" {
+		o.AppName = "GoBizKit Settings"
+	}
+	themes := ensureThemes(o.Themes, o.DefaultTheme)
+	if o.DefaultTheme == "" && o.Themes == nil {
+		// Pick a sharp editorial/technical material theme by default
+		deals := themes.Deal("fintech developer ledger console", 1)
+		if len(deals) > 0 {
+			themes.SetDefault(deals[0].Theme.ID)
+		}
+	}
+	cat := ensureCatalog(o.Catalog)
+	renderer := o.Renderer
+	if renderer == nil {
+		renderer = web.New(web.Options{
+			Themes:      themes,
+			Catalog:     cat,
+			GoogleFonts: o.GoogleFonts,
+			CustomCSS:   SettingsCSS,
+			CustomJS:    ClientScript(o.BasePath),
+		})
+	}
+	return &UI{
+		kit:      kit,
+		opts:     o,
+		themes:   themes,
+		catalog:  cat,
+		renderer: renderer,
+	}
+}
+
+// Renderer returns the underlying GoUILib web.Renderer.
+func (u *UI) Renderer() *web.Renderer { return u.renderer }
+
+// BuildState assembles live PageState for a given tab — useful when embedding
+// RenderTab(state) directly inside a host GoUILib Web or Desktop app.
+func (u *UI) BuildState(ctx context.Context, tab Tab, csrfToken string, flash *FlashMessage) PageState {
+	s := u.kit.Settings()
+	licClient := u.kit.License().Client()
+	st := PageState{
+		BasePath:     u.opts.BasePath,
+		ActiveTab:    tab,
+		CSRFToken:    csrfToken,
+		Settings:     s,
+		Flash:        flash,
+		MachineID:    licClient.EffectiveMachineID(),
+		Hostname:     licClient.EffectiveHostname(),
+		LicenseState: u.kit.License().Status(),
+	}
+
+	if (tab == TabOverview || tab == TabWhatsApp) && s.WhatsApp.HasAPIKey() {
+		waCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
+		defer cancel()
+		wa := u.kit.WhatsApp()
+		if devs, err := wa.ListDevices(waCtx, ""); err == nil {
+			st.WADevices = devs
+		} else {
+			st.WAErr = err.Error()
+		}
+		if tab == TabWhatsApp {
+			if srvs, err := wa.ListServers(waCtx, "active", true); err == nil {
+				st.WAServers = srvs
+			}
+			if sub, err := wa.GetSubscription(waCtx); err == nil {
+				st.WASubscription = sub
+			}
+			if q, err := wa.GetQueue(waCtx, whatsapp.QueueFilter{Limit: 25}); err == nil {
+				st.WAQueue = q
+			}
+			if h, err := wa.GetHistory(waCtx, whatsapp.HistoryFilter{Limit: 20}); err == nil {
+				st.WAHistory = h
+			}
+		}
+	}
+	return st
+}
+
+// Handler returns a middleware-agnostic http.Handler ready to mount at BasePath:
+//
+//	mux.Handle("/settings/", ui.Handler())
+//	mux.Handle("/settings", ui.Handler())
+func (u *UI) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rel := strings.TrimPrefix(r.URL.Path, u.opts.BasePath)
+		if rel == "" {
+			rel = "/"
+		}
+		switch {
+		case r.Method == http.MethodGet && (rel == "/" || rel == "/overview" || rel == "/email" || rel == "/whatsapp" || rel == "/license"):
+			u.handlePage(w, r, rel)
+		case r.Method == http.MethodPost && rel == "/save/email":
+			u.handleSaveEmail(w, r)
+		case r.Method == http.MethodPost && rel == "/save/whatsapp":
+			u.handleSaveWhatsApp(w, r)
+		case r.Method == http.MethodPost && rel == "/save/license":
+			u.handleSaveLicense(w, r)
+		case r.Method == http.MethodPost && rel == "/api/email/test-connection":
+			u.handleAPIEmailTestConn(w, r)
+		case r.Method == http.MethodPost && rel == "/api/email/send-test":
+			u.handleAPIEmailSendTest(w, r)
+		case r.Method == http.MethodGet && rel == "/api/whatsapp/qr":
+			u.handleAPIWhatsAppQR(w, r)
+		case r.Method == http.MethodGet && rel == "/api/whatsapp/device-status":
+			u.handleAPIWhatsAppDeviceStatus(w, r)
+		case r.Method == http.MethodPost && rel == "/api/whatsapp/devices/add":
+			u.handleAPIWhatsAppAddDevice(w, r)
+		case r.Method == http.MethodPost && rel == "/api/whatsapp/devices/delete":
+			u.handleAPIWhatsAppDeleteDevice(w, r)
+		case r.Method == http.MethodPost && rel == "/api/whatsapp/send-test":
+			u.handleAPIWhatsAppSendTest(w, r)
+		case r.Method == http.MethodPost && rel == "/api/whatsapp/check-number":
+			u.handleAPIWhatsAppCheckNumber(w, r)
+		case r.Method == http.MethodPost && rel == "/api/license/activate":
+			u.handleAPILicenseActivate(w, r)
+		case r.Method == http.MethodPost && rel == "/api/license/validate":
+			u.handleAPILicenseValidate(w, r)
+		case r.Method == http.MethodPost && rel == "/api/license/deactivate":
+			u.handleAPILicenseDeactivate(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+func (u *UI) handlePage(w http.ResponseWriter, r *http.Request, rel string) {
+	tab := parseTab(rel, r.URL.Query().Get("tab"))
+	token := u.ensureCSRF(w, r)
+
+	var flash *FlashMessage
+	if msg := r.URL.Query().Get("saved"); msg == "1" {
+		flash = &FlashMessage{Tone: "success", Title: "Saved", Message: "Settings saved and applied live."}
+	} else if errMsg := r.URL.Query().Get("err"); errMsg != "" {
+		flash = &FlashMessage{Tone: "danger", Title: "Validation Error", Message: errMsg}
+	}
+
+	st := u.BuildState(r.Context(), tab, token, flash)
+	rctx := u.renderer.ContextFromRequest(r)
+	syncGoUILibCookies(w, r, rctx)
+
+	title := u.opts.AppName + " — " + tabTitle(rctx, tab)
+	doc, err := u.renderer.RenderPage(rctx, title, u.RenderShell(st))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(doc))
+}
+
+func (u *UI) handleSaveEmail(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, u.opts.BasePath+"?tab=email&err=Invalid+form", http.StatusSeeOther)
+		return
+	}
+	err := u.kit.UpdateSettings(r.Context(), func(s *config.Settings) {
+		s.Email.Enabled = r.FormValue("enabled") != ""
+		s.Email.Host = r.FormValue("host")
+		if p, err := strconv.Atoi(r.FormValue("port")); err == nil && p > 0 {
+			s.Email.Port = p
+		}
+		s.Email.Encryption = config.EncryptionMode(r.FormValue("encryption"))
+		if t, err := strconv.Atoi(r.FormValue("timeoutSeconds")); err == nil && t > 0 {
+			s.Email.TimeoutSeconds = t
+		}
+		s.Email.Username = r.FormValue("username")
+		if r.FormValue("clearPassword") == "1" {
+			s.Email.Password = ""
+		} else if pw := r.FormValue("password"); pw != "" {
+			s.Email.Password = pw
+		}
+		s.Email.FromName = r.FormValue("fromName")
+		s.Email.FromEmail = r.FormValue("fromEmail")
+		s.Email.ReplyTo = r.FormValue("replyTo")
+		s.Email.InsecureSkipVerify = r.FormValue("insecureSkipVerify") == "1"
+	})
+	if err != nil {
+		http.Redirect(w, r, u.opts.BasePath+"?tab=email&err="+urlQueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, u.opts.BasePath+"?tab=email&saved=1", http.StatusSeeOther)
+}
+
+func (u *UI) handleSaveWhatsApp(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, u.opts.BasePath+"?tab=whatsapp&err=Invalid+form", http.StatusSeeOther)
+		return
+	}
+	err := u.kit.UpdateSettings(r.Context(), func(s *config.Settings) {
+		s.WhatsApp.Enabled = r.FormValue("enabled") != ""
+		s.WhatsApp.BaseURL = r.FormValue("baseUrl")
+		if r.FormValue("clearApiKey") == "1" {
+			s.WhatsApp.APIKey = ""
+		} else if k := r.FormValue("apiKey"); k != "" {
+			s.WhatsApp.APIKey = k
+		}
+		s.WhatsApp.DefaultDeviceName = r.FormValue("defaultDeviceName")
+		s.WhatsApp.DefaultServerID = r.FormValue("defaultServerId")
+		s.WhatsApp.DefaultCountryCode = r.FormValue("defaultCountryCode")
+		if t, err := strconv.Atoi(r.FormValue("timeoutSeconds")); err == nil && t > 0 {
+			s.WhatsApp.TimeoutSeconds = t
+		}
+	})
+	if err != nil {
+		http.Redirect(w, r, u.opts.BasePath+"?tab=whatsapp&err="+urlQueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, u.opts.BasePath+"?tab=whatsapp&saved=1", http.StatusSeeOther)
+}
+
+func (u *UI) handleSaveLicense(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, u.opts.BasePath+"?tab=license&err=Invalid+form", http.StatusSeeOther)
+		return
+	}
+	err := u.kit.UpdateSettings(r.Context(), func(s *config.Settings) {
+		s.License.Enabled = r.FormValue("enabled") != ""
+		s.License.BaseURL = r.FormValue("baseUrl")
+		s.License.ProductID = r.FormValue("productId")
+		if r.FormValue("clearLicenseKey") == "1" {
+			s.License.LicenseKey = ""
+			s.License.CachedSnapshot = ""
+		} else if k := r.FormValue("licenseKey"); k != "" {
+			s.License.LicenseKey = k
+		}
+		if g, err := strconv.Atoi(r.FormValue("offlineGraceHours")); err == nil && g >= 0 {
+			s.License.OfflineGraceHours = g
+		}
+		if iv, err := strconv.Atoi(r.FormValue("validateIntervalMinutes")); err == nil && iv > 0 {
+			s.License.ValidateIntervalMn = iv
+		}
+		s.License.MachineIDOverride = r.FormValue("machineIdOverride")
+		s.License.HostnameOverride = r.FormValue("hostnameOverride")
+	})
+	if err != nil {
+		http.Redirect(w, r, u.opts.BasePath+"?tab=license&err="+urlQueryEscape(err.Error()), http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, u.opts.BasePath+"?tab=license&saved=1", http.StatusSeeOther)
+}
+
+func (u *UI) handleAPIEmailTestConn(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	if err := u.kit.Email().TestConnection(r.Context()); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "SMTP connection and authentication succeeded."})
+}
+
+func (u *UI) handleAPIEmailSendTest(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	var req struct {
+		To      string `json:"to"`
+		Subject string `json:"subject"`
+		Note    string `json:"note"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON body"})
+		return
+	}
+	if err := u.kit.Email().SendTest(r.Context(), req.To, req.Subject, req.Note); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": fmt.Sprintf("Test email sent to %s.", req.To)})
+}
+
+func (u *UI) handleAPIWhatsAppQR(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	qr, err := u.kit.WhatsApp().GetDeviceQR(r.Context(), id, 256)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":        true,
+		"deviceId":  qr.DeviceID,
+		"status":    qr.Status,
+		"dataUri":   qr.DataURI(),
+		"expiresAt": qr.ExpiresAt,
+	})
+}
+
+func (u *UI) handleAPIWhatsAppDeviceStatus(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	dev, err := u.kit.WhatsApp().GetDevice(r.Context(), id)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":          true,
+		"deviceId":    dev.EffectiveID(),
+		"deviceName":  dev.EffectiveName(),
+		"status":      dev.Status,
+		"phoneNumber": dev.PhoneNumber,
+	})
+}
+
+func (u *UI) handleAPIWhatsAppAddDevice(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	var req whatsapp.AddDeviceRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON body"})
+		return
+	}
+	res, err := u.kit.WhatsApp().AddDevice(r.Context(), req)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"deviceId":   res.DeviceID,
+		"deviceName": res.DeviceName,
+		"status":     res.Status,
+		"dataUri":    res.QR.DataURI(),
+	})
+}
+
+func (u *UI) handleAPIWhatsAppDeleteDevice(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON body"})
+		return
+	}
+	res, err := u.kit.WhatsApp().DeleteDevice(r.Context(), req.ID)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "data": res})
+}
+
+func (u *UI) handleAPIWhatsAppSendTest(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	var req whatsapp.SendMessageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON body"})
+		return
+	}
+	res, err := u.kit.WhatsApp().SendMessage(r.Context(), req)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":               true,
+		"messageId":        res.MessageID,
+		"queueId":          res.QueueID,
+		"status":           res.Status,
+		"remainingCredits": res.RemainingCredits,
+	})
+}
+
+func (u *UI) handleAPIWhatsAppCheckNumber(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	var req struct {
+		PhoneNumber string `json:"phoneNumber"`
+		DeviceName  string `json:"deviceName"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON body"})
+		return
+	}
+	res, err := u.kit.WhatsApp().CheckWhatsApp(r.Context(), req.DeviceName, req.PhoneNumber)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"phoneNumber":     res.PhoneNumber,
+		"isOnWhatsApp":    res.IsOnWhatsApp,
+		"jid":             res.JID,
+		"businessAccount": res.BusinessAccount,
+	})
+}
+
+func (u *UI) handleAPILicenseActivate(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	res, err := u.kit.License().Activate(r.Context(), licensing.ActivateRequest{})
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if !res.Success {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": res.Message})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": res.Message, "data": res})
+}
+
+func (u *UI) handleAPILicenseValidate(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	res, err := u.kit.License().Validate(r.Context(), licensing.ValidateRequest{})
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"valid":   res.Valid,
+		"message": res.Message,
+		"data":    res,
+	})
+}
+
+func (u *UI) handleAPILicenseDeactivate(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	res, err := u.kit.License().Deactivate(r.Context(), licensing.DeactivateRequest{})
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if !res.Success {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": res.Message})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": res.Message})
+}
+
+func (u *UI) ensureCSRF(w http.ResponseWriter, r *http.Request) string {
+	if c, err := r.Cookie(csrfCookieName); err == nil && len(c.Value) >= 32 {
+		return c.Value
+	}
+	var b [24]byte
+	_, _ = rand.Read(b[:])
+	token := hex.EncodeToString(b[:])
+	http.SetCookie(w, &http.Cookie{
+		Name:     csrfCookieName,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   86400 * 7,
+	})
+	return token
+}
+
+func (u *UI) verifyCSRF(r *http.Request) bool {
+	c, err := r.Cookie(csrfCookieName)
+	if err != nil || c.Value == "" {
+		return false
+	}
+	got := r.Header.Get("X-GoBizKit-CSRF")
+	if got == "" {
+		_ = r.ParseForm()
+		got = r.FormValue("csrf_token")
+	}
+	return subtle.ConstantTimeCompare([]byte(c.Value), []byte(got)) == 1
+}
+
+func parseTab(rel, queryTab string) Tab {
+	raw := strings.ToLower(strings.TrimSpace(queryTab))
+	if raw == "" {
+		raw = strings.TrimPrefix(strings.ToLower(rel), "/")
+	}
+	switch Tab(raw) {
+	case TabEmail:
+		return TabEmail
+	case TabWhatsApp:
+		return TabWhatsApp
+	case TabLicense:
+		return TabLicense
+	default:
+		return TabOverview
+	}
+}
+
+func tabTitle(ctx *core.RenderContext, t Tab) string {
+	switch t {
+	case TabEmail:
+		return ctx.T("bizkit.nav.email", "Email (SMTP)")
+	case TabWhatsApp:
+		return ctx.T("bizkit.nav.whatsapp", "WhatsApp")
+	case TabLicense:
+		return ctx.T("bizkit.nav.license", "License")
+	default:
+		return ctx.T("bizkit.nav.overview", "Overview")
+	}
+}
+
+func syncGoUILibCookies(w http.ResponseWriter, r *http.Request, ctx *core.RenderContext) {
+	if r.URL.Query().Get("theme") != "" {
+		http.SetCookie(w, &http.Cookie{Name: "gouilib_theme", Value: ctx.Theme(), Path: "/", MaxAge: 31536000, SameSite: http.SameSiteLaxMode})
+	}
+	if r.URL.Query().Get("lang") != "" {
+		http.SetCookie(w, &http.Cookie{Name: "gouilib_lang", Value: ctx.Lang(), Path: "/", MaxAge: 31536000, SameSite: http.SameSiteLaxMode})
+	}
+	if r.URL.Query().Get("digits") != "" {
+		v := "0"
+		if ctx.DevanagariDigits {
+			v = "1"
+		}
+		http.SetCookie(w, &http.Cookie{Name: "gouilib_digits", Value: v, Path: "/", MaxAge: 31536000, SameSite: http.SameSiteLaxMode})
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func urlQueryEscape(s string) string {
+	r := strings.NewReplacer(" ", "+", "&", "%26", "?", "%3F", "=", "%3D", "#", "%23")
+	return r.Replace(s)
+}
