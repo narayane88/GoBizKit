@@ -7,10 +7,73 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
+// ResolveDeviceName returns the deviceName to use for messaging and account operations.
+// Priority: explicit argument -> configured DefaultDeviceName -> auto-discovered CONNECTED
+// device (cached for 60s) -> first available device on the account.
+func (c *Client) ResolveDeviceName(ctx context.Context, explicit string) (string, error) {
+	if dn := strings.TrimSpace(explicit); dn != "" {
+		return dn, nil
+	}
+	if dn := strings.TrimSpace(c.cfg.DefaultDeviceName); dn != "" {
+		return dn, nil
+	}
+
+	c.devMu.Lock()
+	if c.resolvedDevice != "" && time.Since(c.resolvedAt) < 60*time.Second {
+		dn := c.resolvedDevice
+		c.devMu.Unlock()
+		return dn, nil
+	}
+	c.devMu.Unlock()
+
+	devs, err := c.ListDevices(ctx, "")
+	if err != nil {
+		return "", fmt.Errorf("whatsapp: deviceName not configured and auto-discovery failed: %w", err)
+	}
+	var picked string
+	for _, d := range devs {
+		if strings.EqualFold(strings.TrimSpace(d.Status), "CONNECTED") && d.EffectiveName() != "" {
+			picked = d.EffectiveName()
+			break
+		}
+	}
+	if picked == "" {
+		for _, d := range devs {
+			if d.EffectiveName() != "" {
+				picked = d.EffectiveName()
+				break
+			}
+		}
+	}
+	if picked == "" {
+		return "", fmt.Errorf("whatsapp: no WhatsApp device found (pair a device or configure DefaultDeviceName)")
+	}
+
+	c.devMu.Lock()
+	c.resolvedDevice = picked
+	c.resolvedAt = time.Now()
+	c.devMu.Unlock()
+	return picked, nil
+}
+
+// ClearDeviceCache forces the next auto-resolved call to re-query /api/v1/devices.
+func (c *Client) ClearDeviceCache() {
+	c.devMu.Lock()
+	c.resolvedDevice = ""
+	c.resolvedAt = time.Time{}
+	c.devMu.Unlock()
+}
+
 // AddDevice creates a new WhatsApp device and starts session pairing via POST /api/v1/devices/add.
+// If req.DeviceName is empty, a valid unique deviceName is automatically generated via GenerateDeviceName().
 func (c *Client) AddDevice(ctx context.Context, req AddDeviceRequest) (*AddDeviceResult, error) {
+	req.DeviceName = strings.TrimSpace(req.DeviceName)
+	if req.DeviceName == "" {
+		req.DeviceName = GenerateDeviceName()
+	}
 	if err := ValidateDeviceName(req.DeviceName); err != nil {
 		return nil, err
 	}
@@ -21,7 +84,33 @@ func (c *Client) AddDevice(ctx context.Context, req AddDeviceRequest) (*AddDevic
 	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/devices/add", req, &out); err != nil {
 		return nil, err
 	}
+	if out.DeviceName == "" {
+		out.DeviceName = req.DeviceName
+	}
+	c.ClearDeviceCache()
 	return &out, nil
+}
+
+// EnsureDevice returns an already-CONNECTED device if one exists on the account;
+// otherwise it creates a brand-new auto-named device (using optional prefix) and
+// returns its AddDeviceResult (with QR payload ready for pairing).
+func (c *Client) EnsureDevice(ctx context.Context, prefix string) (*Device, *AddDeviceResult, error) {
+	devs, err := c.ListDevices(ctx, "")
+	if err == nil {
+		for i := range devs {
+			if strings.EqualFold(strings.TrimSpace(devs[i].Status), "CONNECTED") && devs[i].EffectiveName() != "" {
+				d := devs[i]
+				return &d, nil, nil
+			}
+		}
+	}
+	created, err := c.AddDevice(ctx, AddDeviceRequest{
+		DeviceName: GenerateDeviceName(prefix),
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return nil, created, nil
 }
 
 // ListDevices fetches all devices owned by the API key via GET /api/v1/devices?format=json.

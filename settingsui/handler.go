@@ -253,13 +253,22 @@ func (u *UI) handleSaveWhatsApp(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, u.opts.BasePath+"?tab=whatsapp&err=Invalid+form", http.StatusSeeOther)
 		return
 	}
+	hadKey := u.kit.Settings().WhatsApp.HasAPIKey()
+	newKey := strings.TrimSpace(r.FormValue("apiKey"))
+	clearKey := r.FormValue("clearApiKey") == "1"
+
 	err := u.kit.UpdateSettings(r.Context(), func(s *config.Settings) {
-		s.WhatsApp.Enabled = r.FormValue("enabled") != ""
+		enabled := r.FormValue("enabled") != ""
+		// Auto-enable on first-time API key entry so sending works immediately.
+		if !hadKey && newKey != "" && !clearKey {
+			enabled = true
+		}
+		s.WhatsApp.Enabled = enabled
 		s.WhatsApp.BaseURL = r.FormValue("baseUrl")
-		if r.FormValue("clearApiKey") == "1" {
+		if clearKey {
 			s.WhatsApp.APIKey = ""
-		} else if k := r.FormValue("apiKey"); k != "" {
-			s.WhatsApp.APIKey = k
+		} else if newKey != "" {
+			s.WhatsApp.APIKey = newKey
 		}
 		s.WhatsApp.DefaultDeviceName = r.FormValue("defaultDeviceName")
 		s.WhatsApp.DefaultServerID = r.FormValue("defaultServerId")
@@ -272,6 +281,21 @@ func (u *UI) handleSaveWhatsApp(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, u.opts.BasePath+"?tab=whatsapp&err="+urlQueryEscape(err.Error()), http.StatusSeeOther)
 		return
 	}
+
+	// Best-effort: if API key is configured and DefaultDeviceName is blank, auto-bind first CONNECTED device.
+	cur := u.kit.Settings()
+	if cur.WhatsApp.HasAPIKey() && strings.TrimSpace(cur.WhatsApp.DefaultDeviceName) == "" {
+		probeCtx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+		if dn, derr := u.kit.WhatsApp().ResolveDeviceName(probeCtx, ""); derr == nil && dn != "" {
+			_ = u.kit.UpdateSettings(r.Context(), func(s *config.Settings) {
+				if strings.TrimSpace(s.WhatsApp.DefaultDeviceName) == "" {
+					s.WhatsApp.DefaultDeviceName = dn
+				}
+			})
+		}
+		cancel()
+	}
+
 	http.Redirect(w, r, u.opts.BasePath+"?tab=whatsapp&saved=1", http.StatusSeeOther)
 }
 
@@ -366,6 +390,20 @@ func (u *UI) handleAPIWhatsAppDeviceStatus(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
+	// When a device connects via QR pairing, ensure DefaultDeviceName & Enabled are ready immediately.
+	if strings.EqualFold(dev.Status, "CONNECTED") && dev.EffectiveName() != "" {
+		cur := u.kit.Settings()
+		if strings.TrimSpace(cur.WhatsApp.DefaultDeviceName) == "" || !cur.WhatsApp.Enabled {
+			_ = u.kit.UpdateSettings(r.Context(), func(s *config.Settings) {
+				if strings.TrimSpace(s.WhatsApp.DefaultDeviceName) == "" {
+					s.WhatsApp.DefaultDeviceName = dev.EffectiveName()
+				}
+				if s.WhatsApp.HasAPIKey() {
+					s.WhatsApp.Enabled = true
+				}
+			})
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
 		"deviceId":    dev.EffectiveID(),
@@ -380,15 +418,30 @@ func (u *UI) handleAPIWhatsAppAddDevice(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
 		return
 	}
-	var req whatsapp.AddDeviceRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	var payload struct {
+		whatsapp.AddDeviceRequest
+		SetAsDefault *bool `json:"setAsDefault,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON body"})
 		return
 	}
-	res, err := u.kit.WhatsApp().AddDevice(r.Context(), req)
+	if strings.TrimSpace(payload.DeviceName) == "" {
+		payload.DeviceName = whatsapp.GenerateDeviceName()
+	}
+	res, err := u.kit.WhatsApp().AddDevice(r.Context(), payload.AddDeviceRequest)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
 		return
+	}
+	wantDefault := (payload.SetAsDefault != nil && *payload.SetAsDefault) || strings.TrimSpace(u.kit.Settings().WhatsApp.DefaultDeviceName) == ""
+	if wantDefault && res.DeviceName != "" {
+		_ = u.kit.UpdateSettings(r.Context(), func(s *config.Settings) {
+			s.WhatsApp.DefaultDeviceName = res.DeviceName
+			if s.WhatsApp.HasAPIKey() {
+				s.WhatsApp.Enabled = true
+			}
+		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":         true,

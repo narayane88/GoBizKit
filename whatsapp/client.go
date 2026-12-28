@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/narayane88/GoBizKit/config"
@@ -18,6 +19,10 @@ import (
 type Client struct {
 	cfg        config.WhatsAppConfig
 	httpClient *http.Client
+
+	devMu          sync.Mutex
+	resolvedDevice string
+	resolvedAt     time.Time
 }
 
 // NewClient creates a WhatsApp v1 API client from cfg.
@@ -89,9 +94,12 @@ func (c *Client) doJSON(ctx context.Context, method, path string, reqBody any, o
 	}
 
 	if resp.StatusCode >= 400 || !env.Success {
-		msg := env.Error
+		msg := strings.TrimSpace(env.Error)
 		if msg == "" {
-			msg = env.Message
+			msg = strings.TrimSpace(env.Message)
+		}
+		if msg == "" && resp.StatusCode >= 400 {
+			msg = http.StatusText(resp.StatusCode)
 		}
 		return &APIError{StatusCode: resp.StatusCode, Message: msg, RawBody: string(raw)}
 	}

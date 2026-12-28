@@ -4,6 +4,21 @@ All notable changes to **GoBizKit** (`github.com/narayane88/GoBizKit`) are docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.1] - 2026-12-28
+
+### Added
+- **Auto Device Name Generation (`whatsapp.GenerateDeviceName`, `Client.EnsureDevice`)**:
+  - `whatsapp.GenerateDeviceName(prefix ...string)` creates valid `wa.bizflash.in` device names matching `^[a-zA-Z0-9_-]+$`.
+  - `Client.AddDevice` now automatically generates a unique `deviceName` when `AddDeviceRequest.DeviceName` is left blank.
+  - `Client.EnsureDevice(ctx, prefix)` returns an existing `CONNECTED` device or creates a new auto-named device with QR payload.
+  - `Client.SendDocument` helper and automatic `messageType` inference (`document` / `image` / `video` / `audio`) for media/file attachments and data URIs.
+- **Automatic Connected Device Resolution (`Client.ResolveDeviceName`)**:
+  - `SendText`, `SendMessage`, `SendBulk`, and `CheckWhatsApp` now automatically discover and cache the account's active `CONNECTED` device from `/api/v1/devices` whenever `deviceName` and `DefaultDeviceName` are empty (with automatic stale-cache retry).
+- **Enhanced WhatsApp Settings UI (`settingsui/`)**:
+  - Live dropdown selector for **Default Device Name** populated from `/api/v1/devices` (with `"Auto-detect connected device"` default).
+  - Optional **Device Name** input in the **Add Device** modal with an **Auto** generator button and **"Set as Default Sending Device & Enable WhatsApp"** toggle.
+  - Automatic first-time enablement and default device binding on API key save and QR pairing completion.
+
 ## [v1.0.0] - 2026-12-27
 
 ### Added

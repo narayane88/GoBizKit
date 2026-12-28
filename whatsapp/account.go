@@ -2,7 +2,6 @@ package whatsapp
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -11,12 +10,9 @@ import (
 // CheckWhatsApp verifies whether phoneNumber is registered on WhatsApp via
 // POST /api/v1/accounts/{deviceIDOrName}/check-whatsapp.
 func (c *Client) CheckWhatsApp(ctx context.Context, deviceIDOrName, phoneNumber string) (*CheckWhatsAppResult, error) {
-	id := strings.TrimSpace(deviceIDOrName)
-	if id == "" {
-		id = c.cfg.DefaultDeviceName
-	}
-	if id == "" {
-		return nil, fmt.Errorf("whatsapp: deviceId or deviceName is required")
+	id, err := c.ResolveDeviceName(ctx, deviceIDOrName)
+	if err != nil {
+		return nil, err
 	}
 	phone, err := NormalizePhone(phoneNumber, c.cfg.DefaultCountryCode)
 	if err != nil {

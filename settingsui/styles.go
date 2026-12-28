@@ -242,15 +242,27 @@ func ClientScript(basePath string) string {
       } else if (action === "wa-refresh-qr") {
         var cur = (document.getElementById("gbk-qr-device-name") || {}).textContent || "";
         if (cur) await openQRModal(cur);
+      } else if (action === "wa-gen-device-name") {
+        var inp = document.getElementById("wa-new-device-name");
+        if (inp) {
+          var d = new Date();
+          var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+          var stamp = "" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "_" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+          var rnd = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0");
+          inp.value = "wa_" + stamp + "_" + rnd;
+          inp.focus();
+        }
       } else if (action === "wa-add-device") {
         var dn = (document.getElementById("wa-new-device-name") || {}).value || "";
         var sid = (document.getElementById("wa-new-device-server") || {}).value || "";
         var desc = (document.getElementById("wa-new-device-desc") || {}).value || "";
-        var added = await postJSON("/api/whatsapp/devices/add", { deviceName: dn, serverId: sid, description: desc });
+        var defChk = document.getElementById("wa-new-device-default");
+        var setDef = defChk ? Boolean(defChk.checked) : true;
+        var added = await postJSON("/api/whatsapp/devices/add", { deviceName: dn, serverId: sid, description: desc, setAsDefault: setDef });
         var addModal = document.getElementById("gbk-wa-add-modal");
         if (addModal) addModal.hidden = true;
-        toast("Device created: " + dn, "success");
-        await openQRModal(added.deviceId || dn);
+        toast("Device created: " + (added.deviceName || dn), "success");
+        await openQRModal(added.deviceId || added.deviceName || dn);
       } else if (action === "wa-delete-device") {
         var delId = btn.getAttribute("data-device-id") || "";
         if (!window.confirm("Disconnect and delete WhatsApp device '" + delId + "'?")) {

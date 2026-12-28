@@ -125,6 +125,47 @@ func WhatsAppPanel(st PageState) core.Node {
 			apiPlaceholder = "Saved (" + config.MaskSecret(wa.APIKey) + ")"
 		}
 
+		// Default device selector (live dropdown when devices exist, fallback text input otherwise)
+		var defaultDeviceControl core.Node
+		if len(st.WADevices) > 0 {
+			defDevOpts := make([]forms.SelectOption, 0, len(st.WADevices)+2)
+			defDevOpts = append(defDevOpts, forms.SelectOption{
+				Value:    "",
+				Label:    "Auto-detect connected device",
+				Selected: wa.DefaultDeviceName == "",
+			})
+			matchedSaved := false
+			for _, d := range st.WADevices {
+				dn := d.EffectiveName()
+				if dn == wa.DefaultDeviceName {
+					matchedSaved = true
+				}
+				lbl := fmt.Sprintf("%s (%s)", dn, d.Status)
+				if d.PhoneNumber != "" {
+					lbl = fmt.Sprintf("%s · %s (%s)", dn, d.PhoneNumber, d.Status)
+				}
+				defDevOpts = append(defDevOpts, forms.SelectOption{
+					Value:    dn,
+					Label:    lbl,
+					Selected: dn == wa.DefaultDeviceName,
+				})
+			}
+			if wa.DefaultDeviceName != "" && !matchedSaved {
+				defDevOpts = append(defDevOpts, forms.SelectOption{
+					Value:    wa.DefaultDeviceName,
+					Label:    wa.DefaultDeviceName + " (configured)",
+					Selected: true,
+				})
+			}
+			defaultDeviceControl = forms.Select("wa-default-device", "defaultDeviceName", defDevOpts, "")
+		} else {
+			defaultDeviceControl = forms.TextInput(forms.InputProps{
+				ID: "wa-default-device", Name: "defaultDeviceName", Value: wa.DefaultDeviceName,
+				Placeholder: "Leave blank to auto-detect connected device", IconLeft: icons.Smartphone,
+				EnterKeyHint: "next", AutoCapitalize: "none",
+			})
+		}
+
 		cfgForm := core.H("form", core.Attrs{
 			"method": "POST",
 			"action": core.SafeURL(st.BasePath + "/save/whatsapp"),
@@ -149,12 +190,8 @@ func WhatsAppPanel(st PageState) core.Node {
 							Placeholder: apiPlaceholder, EnterKeyHint: "next", AutoComplete: "new-password",
 						}),
 					),
-					forms.FormField(forms.FieldProps{ID: "wa-default-device", Label: "Default Device Name (deviceName)", Hint: "Always use deviceName (not deviceId) for /messages/send."},
-						forms.TextInput(forms.InputProps{
-							ID: "wa-default-device", Name: "defaultDeviceName", Value: wa.DefaultDeviceName,
-							Placeholder: "crm_device_01", IconLeft: icons.Smartphone,
-							EnterKeyHint: "next", AutoCapitalize: "none",
-						}),
+					forms.FormField(forms.FieldProps{ID: "wa-default-device", Label: "Default Device Name (deviceName)", Hint: "Auto-detects your connected device when left blank."},
+						defaultDeviceControl,
 					),
 					forms.FormField(forms.FieldProps{ID: "wa-default-server", Label: "Preferred Server Node"},
 						forms.Select("wa-default-server", "defaultServerId", serverOpts, ""),
@@ -380,15 +417,25 @@ func WhatsAppPanel(st PageState) core.Node {
 		addDeviceModal := overlays.Modal(overlays.ModalProps{
 			ID:       "gbk-wa-add-modal",
 			Title:    ctx.T("bizkit.wa.addDevice", "Add Device"),
-			Subtitle: "Creates a new session on wa.bizflash.in and opens the QR code scanner.",
+			Subtitle: "Creates a new session on wa.bizflash.in (auto-names if left blank) and opens the QR scanner.",
 			Size:     core.SizeMD,
 			Body: layout.VStack(layout.StackProps{Gap: "0.9rem"},
-				forms.FormField(forms.FieldProps{ID: "wa-new-device-name", Label: "Device Name", Hint: "Letters, numbers, underscores, and hyphens only (e.g. crm_sales_01).", Required: true},
-					forms.TextInput(forms.InputProps{
-						ID: "wa-new-device-name", Name: "newDeviceName",
-						Placeholder: "crm_sales_01", IconLeft: icons.Smartphone,
-						AutoCapitalize: "none", EnterKeyHint: "next",
-					}),
+				forms.FormField(forms.FieldProps{ID: "wa-new-device-name", Label: "Device Name (Optional — Auto-generated if blank)", Hint: "Letters, numbers, underscores, and hyphens only. Leave blank or click Auto to generate."},
+					layout.HStack(layout.StackProps{Gap: "0.5rem", Align: "center"},
+						forms.TextInput(forms.InputProps{
+							ID: "wa-new-device-name", Name: "newDeviceName",
+							Placeholder: "Auto-generated (e.g. wa_20261228_130500_a1b2)", IconLeft: icons.Smartphone,
+							AutoCapitalize: "none", EnterKeyHint: "next",
+						}),
+						buttons.Button(buttons.Props{
+							Label:    "Auto",
+							Variant:  buttons.VariantOutline,
+							Tone:     core.TonePrimary,
+							Size:     core.SizeSM,
+							IconLeft: icons.Refresh,
+							Attrs:    core.Attrs{"data-gbk-action": "wa-gen-device-name"},
+						}),
+					),
 				),
 				forms.FormField(forms.FieldProps{ID: "wa-new-device-server", Label: "WhatsApp Server Node"},
 					forms.Select("wa-new-device-server", "newDeviceServer", serverOpts, ""),
@@ -399,6 +446,7 @@ func WhatsAppPanel(st PageState) core.Node {
 						Placeholder: "Primary billing notifications device", EnterKeyHint: "done",
 					}),
 				),
+				forms.Checkbox("wa-new-device-default", "newDeviceDefault", "1", "Set as Default Sending Device & Enable WhatsApp", "Automatically use this device for invoices, alerts, and reports.", true, false),
 			),
 			Footer: layout.HStack(layout.StackProps{Gap: "0.5rem", Justify: "end"},
 				buttons.Button(buttons.Props{

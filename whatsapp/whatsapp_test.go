@@ -154,3 +154,95 @@ func TestWhatsAppClientV1Endpoints(t *testing.T) {
 		t.Fatalf("DeleteDevice: %v", err)
 	}
 }
+
+func TestAutoDeviceNameAndAutoResolve(t *testing.T) {
+	// 1. GenerateDeviceName always matches wa.bizflash.in rules
+	g1 := whatsapp.GenerateDeviceName()
+	if err := whatsapp.ValidateDeviceName(g1); err != nil {
+		t.Fatalf("GenerateDeviceName() invalid %q: %v", g1, err)
+	}
+	g2 := whatsapp.GenerateDeviceName("Artha Book #1")
+	if !strings.HasPrefix(g2, "arthabook1_") {
+		t.Fatalf("GenerateDeviceName(prefix) = %q, expected sanitized prefix", g2)
+	}
+	if err := whatsapp.ValidateDeviceName(g2); err != nil {
+		t.Fatalf("GenerateDeviceName(prefix) invalid %q: %v", g2, err)
+	}
+
+	var gotAddName string
+	var gotSendDevice string
+	var gotMsgType string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/devices/add":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			gotAddName, _ = body["deviceName"].(string)
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"success":true,"data":{"deviceId":"7_` + gotAddName + `_1","deviceName":"` + gotAddName + `","status":"AUTHENTICATING","qr":{"base64Image":"data:image/png;base64,AAA="}}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/devices":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"devices":[{"id":"7_crmsales1_99","name":"crmsales1","deviceName":"crmsales1","status":"CONNECTED","phoneNumber":"919960589622"}],"format":"json"}}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/messages/send":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			gotSendDevice, _ = body["deviceName"].(string)
+			gotMsgType, _ = body["messageType"].(string)
+			_, _ = w.Write([]byte(`{"success":true,"data":{"messageId":"msg_2","queueId":"q_2","status":"QUEUED","remainingCredits":990}}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/accounts/crmsales1/check-whatsapp":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"phoneNumber":"+919960589622","isOnWhatsApp":true,"jid":"919960589622@s.whatsapp.net"}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"success":false,"error":"not found"}`))
+		}
+	}))
+	defer srv.Close()
+
+	// Notice DefaultDeviceName is intentionally empty!
+	c := whatsapp.NewClient(config.WhatsAppConfig{
+		Enabled:            true,
+		BaseURL:            srv.URL,
+		APIKey:             "test-key",
+		DefaultDeviceName:  "",
+		DefaultCountryCode: "+91",
+	})
+	ctx := context.Background()
+
+	// AddDevice with empty DeviceName auto-generates a valid deviceName
+	added, err := c.AddDevice(ctx, whatsapp.AddDeviceRequest{})
+	if err != nil {
+		t.Fatalf("AddDevice empty name failed: %v", err)
+	}
+	if gotAddName == "" || added.DeviceName != gotAddName {
+		t.Fatalf("expected auto-generated deviceName, got req=%q res=%q", gotAddName, added.DeviceName)
+	}
+
+	// SendText with empty DefaultDeviceName auto-discovers CONNECTED device "crmsales1"
+	sent, err := c.SendText(ctx, "9960589622", "Auto-resolved test")
+	if err != nil || sent.Status != "QUEUED" {
+		t.Fatalf("SendText auto-resolve failed: %+v err=%v", sent, err)
+	}
+	if gotSendDevice != "crmsales1" {
+		t.Fatalf("expected auto-resolved deviceName crmsales1, got %q", gotSendDevice)
+	}
+
+	// SendDocument sets messageType="document" and auto-resolves device
+	if _, err := c.SendDocument(ctx, "9960589622", "https://example.com/inv.pdf", "inv.pdf", "Invoice"); err != nil {
+		t.Fatalf("SendDocument failed: %v", err)
+	}
+	if gotMsgType != "document" {
+		t.Fatalf("expected messageType=document, got %q", gotMsgType)
+	}
+
+	// CheckWhatsApp with empty deviceName also auto-resolves
+	chk, err := c.CheckWhatsApp(ctx, "", "9960589622")
+	if err != nil || !chk.IsOnWhatsApp {
+		t.Fatalf("CheckWhatsApp auto-resolve failed: %+v err=%v", chk, err)
+	}
+
+	// EnsureDevice returns existing CONNECTED device without creating a duplicate
+	existing, created, err := c.EnsureDevice(ctx, "erp")
+	if err != nil || existing == nil || created != nil || existing.EffectiveName() != "crmsales1" {
+		t.Fatalf("EnsureDevice expected existing crmsales1, got existing=%+v created=%+v err=%v", existing, created, err)
+	}
+}

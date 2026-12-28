@@ -1,15 +1,41 @@
 package whatsapp
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var (
 	e164Regex       = regexp.MustCompile(`^\+[1-9]\d{1,14}$`)
 	deviceNameRegex = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 )
+
+// GenerateDeviceName creates a valid wa.bizflash.in deviceName matching ^[a-zA-Z0-9_-]+$.
+// An optional prefix (e.g. "erp", "billing") is sanitized and prepended; defaults to "wa".
+func GenerateDeviceName(prefix ...string) string {
+	p := "wa"
+	if len(prefix) > 0 {
+		var clean strings.Builder
+		for _, r := range strings.TrimSpace(prefix[0]) {
+			if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' {
+				clean.WriteRune(r)
+			}
+		}
+		if s := strings.Trim(clean.String(), "_-"); s != "" {
+			if len(s) > 20 {
+				s = s[:20]
+			}
+			p = strings.ToLower(s)
+		}
+	}
+	var rb [2]byte
+	_, _ = rand.Read(rb[:])
+	return fmt.Sprintf("%s_%s_%s", p, time.Now().Format("20060102_150405"), hex.EncodeToString(rb[:]))
+}
 
 // NormalizePhone normalizes a phone number into strict E.164 format (^\+[1-9]\d{1,14}$)
 // required by wa.bizflash.in /api/v1/messages/send and /check-whatsapp.
