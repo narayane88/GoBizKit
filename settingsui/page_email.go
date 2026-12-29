@@ -5,13 +5,13 @@ import (
 	"strconv"
 
 	"github.com/narayane88/GoBizKit/config"
-	"github.com/narayane88/GoUILib/components/buttons"
-	"github.com/narayane88/GoUILib/components/data"
-	"github.com/narayane88/GoUILib/components/forms"
-	"github.com/narayane88/GoUILib/components/layout"
-	"github.com/narayane88/GoUILib/components/typography"
-	"github.com/narayane88/GoUILib/core"
-	"github.com/narayane88/GoUILib/icons"
+	"github.com/narayane88/GoUILib/v4/components/buttons"
+	"github.com/narayane88/GoUILib/v4/components/data"
+	"github.com/narayane88/GoUILib/v4/components/forms"
+	"github.com/narayane88/GoUILib/v4/components/layout"
+	"github.com/narayane88/GoUILib/v4/components/typography"
+	"github.com/narayane88/GoUILib/v4/core"
+	"github.com/narayane88/GoUILib/v4/icons"
 )
 
 // EmailPanel renders the reusable SMTP Email Settings & Diagnostics page.
@@ -49,9 +49,13 @@ func EmailPanel(st PageState) core.Node {
 			pwPlaceholder = "Saved (" + config.MaskSecret(e.Password) + ")"
 		}
 
+		showAdv := ctx.T("bizkit.advanced.show", "Advanced Options")
+		hideAdv := ctx.T("bizkit.advanced.hide", "Hide Advanced Options")
+
 		smtpForm := core.H("form", core.Attrs{
 			"method": "POST",
 			"action": core.SafeURL(st.BasePath + "/save/email"),
+			"class":  "ui-form-staged",
 		},
 			core.H("input", core.Attrs{"type": "hidden", "name": "csrf_token", "value": st.CSRFToken}),
 			layout.VStack(layout.StackProps{Gap: "1rem"},
@@ -84,10 +88,11 @@ func EmailPanel(st PageState) core.Node {
 							{Value: string(config.EncryptionNone), Label: "None / Plain (Local Dev)", Selected: e.Encryption == config.EncryptionNone},
 						}, ""),
 					),
-					forms.FormField(forms.FieldProps{ID: "email-timeout", Label: "Timeout (seconds)"},
+					forms.FormField(forms.FieldProps{ID: "email-from-email", Label: "From Email Address", Required: true},
 						forms.TextInput(forms.InputProps{
-							ID: "email-timeout", Name: "timeoutSeconds", Type: "number", Value: strconv.Itoa(e.TimeoutSeconds),
-							Placeholder: "15", InputMode: "numeric", EnterKeyHint: "next",
+							ID: "email-from-email", Name: "fromEmail", Type: "email", Value: e.FromEmail,
+							Placeholder: "noreply@bizflash.in", IconLeft: icons.Mail,
+							InputMode: "email", EnterKeyHint: "next",
 						}),
 					),
 					forms.FormField(forms.FieldProps{ID: "email-username", Label: "SMTP Username"},
@@ -103,34 +108,55 @@ func EmailPanel(st PageState) core.Node {
 							Placeholder: pwPlaceholder, EnterKeyHint: "next", AutoComplete: "new-password",
 						}),
 					),
-					forms.FormField(forms.FieldProps{ID: "email-from-name", Label: "Sender Display Name"},
-						forms.TextInput(forms.InputProps{
-							ID: "email-from-name", Name: "fromName", Value: e.FromName,
-							Placeholder: "BizFlash Solution", EnterKeyHint: "next",
-						}),
-					),
-					forms.FormField(forms.FieldProps{ID: "email-from-email", Label: "From Email Address", Required: true},
-						forms.TextInput(forms.InputProps{
-							ID: "email-from-email", Name: "fromEmail", Type: "email", Value: e.FromEmail,
-							Placeholder: "noreply@bizflash.in", IconLeft: icons.Mail,
-							InputMode: "email", EnterKeyHint: "next",
-						}),
-					),
-					core.H("div", core.Attrs{"class": "gbk-col-span-2"},
-						forms.FormField(forms.FieldProps{ID: "email-reply-to", Label: "Reply-To Email (Optional)"},
-							forms.TextInput(forms.InputProps{
-								ID: "email-reply-to", Name: "replyTo", Type: "email", Value: e.ReplyTo,
-								Placeholder: "support@bizflash.in", IconLeft: icons.Inbox,
-								InputMode: "email", EnterKeyHint: "done",
-							}),
+				),
+				core.H("div", core.Attrs{"class": "gbk-adv-bar"},
+					buttons.Button(buttons.Props{
+						Label:    showAdv,
+						Variant:  buttons.VariantGhost,
+						Tone:     core.ToneSecondary,
+						Size:     core.SizeXS,
+						IconLeft: icons.Sliders,
+						Class:    "ui-disclosure-more",
+						Attrs: core.Attrs{
+							"data-ui-expand-target": "gbk-email-adv",
+							"data-label-more":       showAdv,
+							"data-label-less":       hideAdv,
+							"aria-expanded":         "false",
+						},
+					}),
+				),
+				core.H("div", core.Attrs{"id": "gbk-email-adv", "class": "ui-grow-panel", "hidden": core.BoolAttrValue},
+					layout.VStack(layout.StackProps{Gap: "0.9rem"},
+						core.H("div", core.Attrs{"class": "gbk-form-grid"},
+							forms.FormField(forms.FieldProps{ID: "email-from-name", Label: "Sender Display Name"},
+								forms.TextInput(forms.InputProps{
+									ID: "email-from-name", Name: "fromName", Value: e.FromName,
+									Placeholder: "BizFlash Solution", EnterKeyHint: "next",
+								}),
+							),
+							forms.FormField(forms.FieldProps{ID: "email-timeout", Label: "Timeout (seconds)"},
+								forms.TextInput(forms.InputProps{
+									ID: "email-timeout", Name: "timeoutSeconds", Type: "number", Value: strconv.Itoa(e.TimeoutSeconds),
+									Placeholder: "15", InputMode: "numeric", EnterKeyHint: "next",
+								}),
+							),
+							core.H("div", core.Attrs{"class": "gbk-col-span-2"},
+								forms.FormField(forms.FieldProps{ID: "email-reply-to", Label: "Reply-To Email (Optional)"},
+									forms.TextInput(forms.InputProps{
+										ID: "email-reply-to", Name: "replyTo", Type: "email", Value: e.ReplyTo,
+										Placeholder: "support@bizflash.in", IconLeft: icons.Inbox,
+										InputMode: "email", EnterKeyHint: "done",
+									}),
+								),
+							),
+						),
+						layout.HStack(layout.StackProps{Wrap: true, Gap: "1rem"},
+							forms.Checkbox("email-skip-tls", "insecureSkipVerify", "1", "Skip TLS certificate verification", "Use only for self-signed internal relays", e.InsecureSkipVerify, false),
+							core.If(e.HasPassword(), forms.Checkbox("email-clear-pw", "clearPassword", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
 						),
 					),
 				),
-				layout.HStack(layout.StackProps{Wrap: true, Gap: "1rem"},
-					forms.Checkbox("email-skip-tls", "insecureSkipVerify", "1", "Skip TLS certificate verification", "Use only for self-signed internal relays", e.InsecureSkipVerify, false),
-					core.If(e.HasPassword(), forms.Checkbox("email-clear-pw", "clearPassword", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
-				),
-				layout.HStack(layout.StackProps{Wrap: true, Gap: "0.75rem", Justify: "end"},
+				layout.HStack(layout.StackProps{Wrap: true, Gap: "0.75rem", Justify: "end", Class: "ui-hick-actions"},
 					buttons.Button(buttons.Props{
 						Label:    ctx.T("bizkit.email.testConn", "Test Connection"),
 						Variant:  buttons.VariantOutline,
@@ -158,7 +184,7 @@ func EmailPanel(st PageState) core.Node {
 			Title:    ctx.T("bizkit.email.sendTest", "Send Test Email"),
 			Subtitle: "Verify live end-to-end delivery using the currently saved SMTP credentials.",
 		},
-			layout.VStack(layout.StackProps{Gap: "0.9rem"},
+			layout.VStack(layout.StackProps{Gap: "0.9rem", Class: "ui-form-staged"},
 				forms.FormField(forms.FieldProps{ID: "email-test-to", Label: "Recipient Email", Required: true},
 					forms.TextInput(forms.InputProps{
 						ID: "email-test-to", Name: "testTo", Type: "email",
@@ -190,6 +216,7 @@ func EmailPanel(st PageState) core.Node {
 		templatesCard := layout.Card(layout.CardProps{
 			Title:    ctx.T("bizkit.email.templates", "Built-in Transactional Templates"),
 			Subtitle: "Ready to invoke via kit.Email().SendTemplate(ctx, to, name, data).",
+			Attrs:    core.Attrs{"data-ui-reveal": "true"},
 		},
 			data.Table(data.TableProps{
 				Compact:       true,

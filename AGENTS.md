@@ -4,9 +4,9 @@ Instructions for AI coding assistants (Antigravity, Claude Code, Codex, Cursor, 
 
 ## Architecture Rules
 1. **Go `1.26+`, Zero CGo:** All packages must compile with `CGO_ENABLED=0` across Windows, Linux, and macOS.
-2. **Strict `GoUILib` Isolation:**
-   - Core packages (`config/`, `store/`, `email/`, `whatsapp/`, `licensing/`, root `gobizkit.go`) MUST NEVER import `github.com/narayane88/GoUILib` or any third-party dependency.
-   - `github.com/narayane88/GoUILib` is imported **only** in `settingsui/` (and `examples/demo/`) directly via `go.mod` — never vendor, copy, or add a local `replace` directive.
+2. **Strict `GoUILib/v4` Isolation:**
+   - Core packages (`config/`, `store/`, `email/`, `whatsapp/`, `licensing/`, root `gobizkit.go`) MUST NEVER import `github.com/narayane88/GoUILib/v4` or any third-party dependency.
+   - `github.com/narayane88/GoUILib/v4` (`v4.0.0`) is imported **only** in `settingsui/` (and `examples/demo/`) directly via `go.mod` — never vendor, copy, or add a local `replace` directive.
 3. **Production API Parity:**
    - `whatsapp/` targets `https://wa.bizflash.in` `/api/v1/*` with Bearer API key auth.
    - `licensing/` targets `https://bizflash.in` `/api/licenses/{activate,validate,deactivate}` and `/api/v1/validate`. Never send JSON `null` for optional fields validated by Zod.

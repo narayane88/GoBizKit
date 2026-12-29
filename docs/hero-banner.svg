@@ -17,11 +17,11 @@
   <rect width="1200" height="320" rx="18" fill="url(#bg)"/>
   <rect width="1200" height="320" rx="18" fill="url(#grid)"/>
   <rect x="44" y="42" width="142" height="28" rx="14" fill="#38bdf8" fill-opacity="0.16" stroke="#38bdf8" stroke-opacity="0.4"/>
-  <text x="115" y="61" text-anchor="middle" fill="#7dd3fc" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="13" font-weight="700">GO 1.26+ · v1.0.0</text>
+  <text x="115" y="61" text-anchor="middle" fill="#7dd3fc" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="13" font-weight="700">GO 1.26+ · v1.1.0</text>
   <text x="44" y="132" fill="#f8fafc" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="52" font-weight="800" letter-spacing="-1">GoBizKit</text>
   <rect x="44" y="148" width="230" height="4" rx="2" fill="url(#accent)"/>
   <text x="44" y="186" fill="#cbd5e1" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="20" font-weight="500">Installable Go Library for Email (SMTP), WhatsApp (wa.bizflash.in),</text>
-  <text x="44" y="216" fill="#cbd5e1" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="20" font-weight="500">License Manager (bizflash.in) &amp; Reusable GoUILib v2.1.0 Settings Pages</text>
+  <text x="44" y="216" fill="#cbd5e1" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="20" font-weight="500">License Manager (bizflash.in) &amp; Reusable GoUILib v4.0.0 Settings Pages</text>
 
   <!-- Pillar pills -->
   <g font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="13" font-weight="600">

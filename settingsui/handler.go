@@ -16,30 +16,39 @@ import (
 	"github.com/narayane88/GoBizKit/config"
 	"github.com/narayane88/GoBizKit/licensing"
 	"github.com/narayane88/GoBizKit/whatsapp"
-	"github.com/narayane88/GoUILib/core"
-	"github.com/narayane88/GoUILib/i18n"
-	"github.com/narayane88/GoUILib/render/web"
-	"github.com/narayane88/GoUILib/theme"
+	"github.com/narayane88/GoUILib/v4/core"
+	"github.com/narayane88/GoUILib/v4/i18n"
+	"github.com/narayane88/GoUILib/v4/render/web"
+	"github.com/narayane88/GoUILib/v4/theme"
 )
 
 const csrfCookieName = "gobizkit_csrf"
 
 // Options customizes the reusable GoBizKit settings UI.
-// Host apps already using GoUILib directly may pass their own Themes, Catalog,
-// and Renderer so styling, language, and cookies remain unified.
+// Host apps already using GoUILib/v4 directly may pass their own Themes, Catalog,
+// and Renderer (or production GoUILib/v4 web.Options like CSPNonce, StaticCSSURL/SRI,
+// OnlyThemes, FontCSS, and OnError) so styling, security, and cookies remain unified.
 type Options struct {
-	BasePath     string         // URL mount prefix, default "/settings"
-	AppName      string         // Brand title in Navbar, default "GoBizKit Settings"
-	BackURL      string         // Optional "Back to App" button URL
-	BackLabel    string         // Optional custom back label
-	DefaultTheme string         // Optional GoUILib theme ID (e.g. "cobalt", "studio", "dusk")
-	GoogleFonts  bool           // Opt-in Noto Sans Devanagari + Inter CDN
-	Themes       *theme.Manager // Optional host-owned GoUILib theme.Manager
-	Catalog      *i18n.Catalog  // Optional host-owned GoUILib i18n.Catalog
-	Renderer     *web.Renderer  // Optional host-owned GoUILib web.Renderer
+	BasePath     string                          // URL mount prefix, default "/settings"
+	AppName      string                          // Brand title in Navbar, default "GoBizKit Settings"
+	BackURL      string                          // Optional "Back to App" button URL
+	BackLabel    string                          // Optional custom back label
+	DefaultTheme string                          // Optional GoUILib theme ID (e.g. "cobalt", "studio", "dusk", "auto")
+	GoogleFonts  bool                            // Opt-in Noto Sans Devanagari + Inter CDN
+	FontCSS      string                          // Optional self-hosted @font-face CSS (GoUILib v4)
+	CSPNonce     string                          // Optional CSP nonce on inline <style>/<script> (GoUILib v4)
+	StaticCSSURL string                          // Optional external immutable CSS URL (GoUILib v4 assets.WriteStaticDir)
+	StaticJSURL  string                          // Optional external immutable JS URL (GoUILib v4 assets.WriteStaticDir)
+	StaticCSSSRI string                          // Optional integrity="sha384-..." for StaticCSSURL
+	StaticJSSRI  string                          // Optional integrity="sha384-..." for StaticJSURL
+	OnlyThemes   []string                        // Optional curated theme ID subset emitted in CSS
+	OnError      func(req *http.Request, err error) // Optional structured logging hook
+	Themes       *theme.Manager                  // Optional host-owned GoUILib/v4 theme.Manager
+	Catalog      *i18n.Catalog                   // Optional host-owned GoUILib/v4 i18n.Catalog
+	Renderer     *web.Renderer                   // Optional host-owned GoUILib/v4 web.Renderer
 }
 
-// UI exposes both a standalone mountable http.Handler and embeddable GoUILib panels.
+// UI exposes both a standalone mountable http.Handler and embeddable GoUILib/v4 panels.
 type UI struct {
 	kit      *gobizkit.Manager
 	opts     Options
@@ -63,7 +72,6 @@ func New(kit *gobizkit.Manager, opts ...Options) *UI {
 	}
 	themes := ensureThemes(o.Themes, o.DefaultTheme)
 	if o.DefaultTheme == "" && o.Themes == nil {
-		// Pick a sharp editorial/technical material theme by default
 		deals := themes.Deal("fintech developer ledger console", 1)
 		if len(deals) > 0 {
 			themes.SetDefault(deals[0].Theme.ID)
@@ -73,11 +81,28 @@ func New(kit *gobizkit.Manager, opts ...Options) *UI {
 	renderer := o.Renderer
 	if renderer == nil {
 		renderer = web.New(web.Options{
-			Themes:      themes,
-			Catalog:     cat,
-			GoogleFonts: o.GoogleFonts,
-			CustomCSS:   SettingsCSS,
-			CustomJS:    ClientScript(o.BasePath),
+			Themes:       themes,
+			Catalog:      cat,
+			GoogleFonts:  o.GoogleFonts,
+			FontCSS:      o.FontCSS,
+			CSPNonce:     o.CSPNonce,
+			StaticCSSURL: o.StaticCSSURL,
+			StaticJSURL:  o.StaticJSURL,
+			StaticCSSSRI: o.StaticCSSSRI,
+			StaticJSSRI:  o.StaticJSSRI,
+			OnlyThemes:   o.OnlyThemes,
+			OnError:      o.OnError,
+			CustomCSS:    SettingsCSS,
+			CustomJS:     ClientScript(o.BasePath),
+			CSRFTokenFn: func(req *http.Request) string {
+				if req == nil {
+					return ""
+				}
+				if c, err := req.Cookie(csrfCookieName); err == nil {
+					return c.Value
+				}
+				return ""
+			},
 		})
 	}
 	return &UI{
@@ -89,11 +114,11 @@ func New(kit *gobizkit.Manager, opts ...Options) *UI {
 	}
 }
 
-// Renderer returns the underlying GoUILib web.Renderer.
+// Renderer returns the underlying GoUILib/v4 web.Renderer.
 func (u *UI) Renderer() *web.Renderer { return u.renderer }
 
 // BuildState assembles live PageState for a given tab — useful when embedding
-// RenderTab(state) directly inside a host GoUILib Web or Desktop app.
+// RenderTab(state) directly inside a host GoUILib/v4 Web or Desktop app.
 func (u *UI) BuildState(ctx context.Context, tab Tab, csrfToken string, flash *FlashMessage) PageState {
 	s := u.kit.Settings()
 	licClient := u.kit.License().Client()
@@ -200,6 +225,9 @@ func (u *UI) handlePage(w http.ResponseWriter, r *http.Request, rel string) {
 	title := u.opts.AppName + " — " + tabTitle(rctx, tab)
 	doc, err := u.renderer.RenderPage(rctx, title, u.RenderShell(st))
 	if err != nil {
+		if u.opts.OnError != nil {
+			u.opts.OnError(r, err)
+		}
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -600,6 +628,9 @@ func (u *UI) verifyCSRF(r *http.Request) bool {
 	}
 	got := r.Header.Get("X-GoBizKit-CSRF")
 	if got == "" {
+		got = r.Header.Get("X-CSRF-Token")
+	}
+	if got == "" {
 		_ = r.ParseForm()
 		got = r.FormValue("csrf_token")
 	}
@@ -649,6 +680,9 @@ func syncGoUILibCookies(w http.ResponseWriter, r *http.Request, ctx *core.Render
 			v = "1"
 		}
 		http.SetCookie(w, &http.Cookie{Name: "gouilib_digits", Value: v, Path: "/", MaxAge: 31536000, SameSite: http.SameSiteLaxMode})
+	}
+	if d := r.URL.Query().Get("density"); d == "compact" || d == "comfortable" || d == "spacious" {
+		http.SetCookie(w, &http.Cookie{Name: "gouilib_density", Value: d, Path: "/", MaxAge: 31536000, SameSite: http.SameSiteLaxMode})
 	}
 }
 

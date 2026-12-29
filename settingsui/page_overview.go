@@ -3,12 +3,12 @@ package settingsui
 import (
 	"fmt"
 
-	"github.com/narayane88/GoUILib/components/buttons"
-	"github.com/narayane88/GoUILib/components/layout"
-	"github.com/narayane88/GoUILib/components/overlays"
-	"github.com/narayane88/GoUILib/components/typography"
-	"github.com/narayane88/GoUILib/core"
-	"github.com/narayane88/GoUILib/icons"
+	"github.com/narayane88/GoUILib/v4/components/buttons"
+	"github.com/narayane88/GoUILib/v4/components/layout"
+	"github.com/narayane88/GoUILib/v4/components/overlays"
+	"github.com/narayane88/GoUILib/v4/components/typography"
+	"github.com/narayane88/GoUILib/v4/core"
+	"github.com/narayane88/GoUILib/v4/icons"
 )
 
 // OverviewPanel renders the unified system health & integration cockpit.
@@ -113,7 +113,7 @@ func OverviewPanel(st PageState) core.Node {
 			),
 			overviewServiceCard(
 				ctx,
-				icons.ShieldCheck,
+				icons.ShieldKey,
 				ctx.T("bizkit.nav.license", "License"),
 				st.LicenseState != nil && st.LicenseState.Valid,
 				s.License.BaseURL,
@@ -125,6 +125,7 @@ func OverviewPanel(st PageState) core.Node {
 		ledger := layout.Card(layout.CardProps{
 			Title:    "Integration Architecture & Security Posture",
 			Subtitle: "All credentials are stored encrypted at rest and never echoed back into rendered HTML.",
+			Attrs:    core.Attrs{"data-ui-reveal": "true"},
 		},
 			layout.FeatureLedger([]layout.LedgerRow{
 				{
@@ -167,6 +168,7 @@ func overviewServiceCard(ctx *core.RenderContext, ic icons.Name, title string, h
 		Title:       title,
 		Subtitle:    endpoint,
 		HeaderRight: badge,
+		Interactive: true,
 		Footer: layout.HStack(layout.StackProps{Justify: "between", Align: "center"},
 			icons.Render(ic, icons.Options{Size: core.SizeMD}),
 			buttons.Button(buttons.Props{

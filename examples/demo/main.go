@@ -18,9 +18,9 @@ import (
 	"github.com/narayane88/GoBizKit/licensing"
 	"github.com/narayane88/GoBizKit/settingsui"
 	"github.com/narayane88/GoBizKit/store"
-	"github.com/narayane88/GoUILib/core"
-	"github.com/narayane88/GoUILib/render/desktop"
-	"github.com/narayane88/GoUILib/render/web"
+	"github.com/narayane88/GoUILib/v4/core"
+	"github.com/narayane88/GoUILib/v4/render/desktop"
+	"github.com/narayane88/GoUILib/v4/render/web"
 )
 
 func main() {
@@ -28,7 +28,7 @@ func main() {
 	addr := flag.String("addr", ":8090", "HTTP listen address in web mode")
 	file := flag.String("store", filepath.Join(".", "gobizkit-settings.enc.json"), "Encrypted JSON settings file path")
 	secret := flag.String("secret", "demo-dev-encryption-key-change-me", "AES-256-GCM encryption secret")
-	themeID := flag.String("theme", "cobalt", "Default GoUILib v2.1.0 theme ID")
+	themeID := flag.String("theme", "cobalt", "Default GoUILib v4.0.0 theme ID")
 	seedDemo := flag.Bool("seed-demo", false, "Run with an in-memory mock wa.bizflash.in + bizflash.in server for previewing populated UI")
 	flag.Parse()
 
@@ -171,8 +171,8 @@ func startDemoBackend() *httptest.Server {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"success": true,
 				"data": map[string]any{
-					"currentPackage": map[string]any{"name": "Business Pro 25K"},
-					"usage":          map[string]any{"remainingCredits": 18420},
+					"currentPackage": map[string]any{"name": "Business Pro 25K", "messageLimit": 25000},
+					"usage":          map[string]any{"messagesUsed": 6580, "remainingCredits": 18420},
 					"alerts":         map[string]any{"lowCredit": false, "nearExpiry": false},
 				},
 			})

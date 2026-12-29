@@ -7,12 +7,12 @@ Use this file as context when asking any AI coding assistant (Antigravity, Claud
 ## 1. Install & Module Boundary
 
 ```bash
-go get github.com/narayane88/GoBizKit@v1.0.0
+go get github.com/narayane88/GoBizKit@v1.1.0
 ```
 
 - **Module Path:** `github.com/narayane88/GoBizKit`
 - **Core Packages (`config`, `store`, `email`, `whatsapp`, `licensing`, root):** Pure Go standard library — **zero `GoUILib` dependency**.
-- **UI Package (`settingsui/`):** Imports `github.com/narayane88/GoUILib` **strictly for rendering reusable settings UI**. Host projects that already use `GoUILib` directly should pass their own `*theme.Manager`, `*i18n.Catalog`, and `*web.Renderer` into `settingsui.Options`.
+- **UI Package (`settingsui/`):** Imports `github.com/narayane88/GoUILib/v4` (`v4.0.0`) **strictly for rendering reusable settings UI**. Host projects that already use `GoUILib/v4` directly should pass their own `*theme.Manager`, `*i18n.Catalog`, and `*web.Renderer` (or v4 production `CSPNonce`, `StaticCSSURL`/`SRI`, `OnlyThemes`, `FontCSS`, `OnError`) into `settingsui.Options`.
 
 ---
 
@@ -24,7 +24,7 @@ go get github.com/narayane88/GoBizKit@v1.0.0
 | `github.com/narayane88/GoBizKit/config` | `DefaultSettings()`, `Settings`, `EmailConfig`, `WhatsAppConfig`, `LicenseConfig`, `MaskSecret()` |
 | `github.com/narayane88/GoBizKit/store` | `Store` interface, `NewFileStore(path, secret)`, `NewSQLStore(db, SQLOptions)`, `NewMemoryStore(initial)` |
 | `github.com/narayane88/GoBizKit/email` | `NewClient(cfg)`, `Client.Send()`, `Client.SendTemplate()`, `Client.TestConnection()`, `Client.SendTest()`, `Client.Templates().Register()` |
-| `github.com/narayane88/GoBizKit/whatsapp` | `NewClient(cfg)`, `AddDevice`, `ListDevices`, `GetDevice`, `GetDeviceQR`, `GetDeviceQRImage`, `DeleteDevice`, `SendMessage`, `SendText`, `SendBulk`, `GetQueue`, `CancelQueue`, `GetHistory`, `CheckWhatsApp`, `ListServers`, `GetSubscription`, `NormalizePhone` |
+| `github.com/narayane88/GoBizKit/whatsapp` | `NewClient(cfg)`, `AddDevice`, `EnsureDevice`, `GenerateDeviceName`, `ResolveDeviceName`, `ListDevices`, `GetDevice`, `GetDeviceQR`, `GetDeviceQRImage`, `DeleteDevice`, `SendMessage`, `SendText`, `SendDocument`, `SendBulk`, `GetQueue`, `CancelQueue`, `GetHistory`, `CheckWhatsApp`, `ListServers`, `GetSubscription`, `NormalizePhone` |
 | `github.com/narayane88/GoBizKit/licensing` | `NewManager(cfg, secret, onCache)`, `NewClient(cfg)`, `MachineID()`, `Hostname()`, `Activate`, `Validate`, `Deactivate`, `HasFeature`, `IsAMCActive`, `RequireValid`, `RequireFeature` |
 | `github.com/narayane88/GoBizKit/settingsui` | `New(kit, Options)`, `UI.Handler()`, `UI.BuildState()`, `UI.RenderShell()`, `RenderTab()`, `OverviewPanel`, `EmailPanel`, `WhatsAppPanel`, `LicensePanel`, `RegisterI18n()`, `SettingsCSS`, `ClientScript()` |
 
@@ -48,7 +48,7 @@ mux.Handle("/admin/settings", yourAdminAuth(ui.Handler()))
 mux.Handle("/admin/settings/", yourAdminAuth(ui.Handler()))
 ```
 
-### B. Embed Settings Panels Into an Existing `GoUILib` App
+### B. Embed Settings Panels Into an Existing `GoUILib/v4` App
 ```go
 settingsui.RegisterI18n(myCatalog)
 

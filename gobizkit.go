@@ -2,8 +2,8 @@
 // SMTP Email, WhatsApp (wa.bizflash.in /api/v1/*), and License Manager (bizflash.in)
 // with encrypted pluggable settings persistence.
 //
-// Core packages have zero dependency on GoUILib. For reusable, responsive,
-// EN/HI/MR settings pages built with github.com/narayane88/GoUILib@v2.1.0,
+// Core packages have zero dependency on GoUILib/v4. For reusable, responsive,
+// EN/HI/MR settings pages built with github.com/narayane88/GoUILib/v4@v4.0.0,
 // import github.com/narayane88/GoBizKit/settingsui.
 package gobizkit
 

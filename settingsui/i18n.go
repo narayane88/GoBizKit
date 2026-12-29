@@ -1,9 +1,9 @@
 package settingsui
 
-import "github.com/narayane88/GoUILib/i18n"
+import "github.com/narayane88/GoUILib/v4/i18n"
 
 // RegisterI18n loads all GoBizKit settings UI translations into cat (English, Hindi, Marathi)
-// with 100% key parity so GoUILib's audit.CheckI18nParity passes cleanly.
+// with 100% key parity so GoUILib/v4's audit.CheckI18nParity passes cleanly.
 func RegisterI18n(cat *i18n.Catalog) {
 	if cat == nil {
 		cat = i18n.DefaultCatalog
@@ -35,6 +35,11 @@ var messagesEN = map[string]string{
 	"bizkit.saved":              "Settings saved and applied live.",
 	"bizkit.secret.keep":        "Leave blank to keep the currently saved encrypted secret.",
 	"bizkit.secret.clear":       "Clear stored secret on save",
+	"bizkit.advanced.show":      "Advanced Options",
+	"bizkit.advanced.hide":      "Hide Advanced Options",
+	"bizkit.cmd.title":          "Quick Jump & Settings Commands",
+	"bizkit.cmd.pages":          "Settings Pages",
+	"bizkit.cmd.appearance":     "Theme & Language",
 	"bizkit.overview.title":     "System & Integration Health",
 	"bizkit.overview.subtitle":  "Live status of outbound Email, WhatsApp gateway quota, and software license entitlements.",
 	"bizkit.overview.configure": "Configure",
@@ -88,6 +93,11 @@ var messagesHI = map[string]string{
 	"bizkit.saved":              "सेटिंग्स सहेजी गईं और तुरंत लागू हो गईं।",
 	"bizkit.secret.keep":        "पहले से सहेजी गई एन्क्रिप्टेड कुंजी बनाए रखने के लिए खाली छोड़ें।",
 	"bizkit.secret.clear":       "सहेजते समय सहेजी गई कुंजी हटाएं",
+	"bizkit.advanced.show":      "उन्नत विकल्प",
+	"bizkit.advanced.hide":      "उन्नत विकल्प छिपाएं",
+	"bizkit.cmd.title":          "त्वरित नेविगेशन और कमांड",
+	"bizkit.cmd.pages":          "सेटिंग्स पृष्ठ",
+	"bizkit.cmd.appearance":     "थीम और भाषा",
 	"bizkit.overview.title":     "सिस्टम और एकीकरण स्थिति",
 	"bizkit.overview.subtitle":  "आउटबाउंड ईमेल, व्हाट्सऐप गेटवे कोटा और सॉफ़्टवेयर लाइसेंस की लाइव स्थिति।",
 	"bizkit.overview.configure": "कॉन्फ़िगर करें",
@@ -141,6 +151,11 @@ var messagesMR = map[string]string{
 	"bizkit.saved":              "सेटिंग्ज जतन केल्या आणि त्वरित लागू झाल्या.",
 	"bizkit.secret.keep":        "आधी जतन केलेली एन्क्रिप्टेड किल्ली कायम ठेवण्यासाठी रिकामे ठेवा.",
 	"bizkit.secret.clear":       "जतन करताना साठवलेली किल्ली काढून टाका",
+	"bizkit.advanced.show":      "प्रगत पर्याय",
+	"bizkit.advanced.hide":      "प्रगत पर्याय लपवा",
+	"bizkit.cmd.title":          "त्वरित नेव्हिगेशन आणि कमांड्स",
+	"bizkit.cmd.pages":          "सेटिंग्ज पृष्ठे",
+	"bizkit.cmd.appearance":     "थीम आणि भाषा",
 	"bizkit.overview.title":     "सिस्टम आणि इंटिग्रेशन स्थिती",
 	"bizkit.overview.subtitle":  "ईमेल, व्हॉट्सअॅप गेटवे कोटा आणि सॉफ्टवेअर लायसन्सची थेट स्थिती.",
 	"bizkit.overview.configure": "कॉन्फिगर करा",

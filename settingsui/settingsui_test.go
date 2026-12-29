@@ -12,9 +12,9 @@ import (
 	"github.com/narayane88/GoBizKit/config"
 	"github.com/narayane88/GoBizKit/settingsui"
 	"github.com/narayane88/GoBizKit/store"
-	"github.com/narayane88/GoUILib/audit"
-	"github.com/narayane88/GoUILib/i18n"
-	"github.com/narayane88/GoUILib/theme"
+	"github.com/narayane88/GoUILib/v4/audit"
+	"github.com/narayane88/GoUILib/v4/i18n"
+	"github.com/narayane88/GoUILib/v4/theme"
 )
 
 func TestSettingsUIAuditAndSecretMasking(t *testing.T) {
@@ -58,10 +58,13 @@ func TestSettingsUIAuditAndSecretMasking(t *testing.T) {
 			if strings.Contains(html, "ULTRA_SECRET_SMTP_PASS") || strings.Contains(html, "ULTRA_SECRET_LIC_KEY") {
 				t.Fatalf("tab=%s leaked raw secret into HTML response!", tab)
 			}
+			if !strings.Contains(html, "gbk-cmd-palette") || !strings.Contains(html, "ui-skip-link") {
+				t.Fatalf("tab=%s missing GoUILib v4 CommandPalette or SkipLink", tab)
+			}
 
 			rep := audit.FullAudit("settings-"+tab+"-"+lang, html, theme.DefaultManager, cat)
 			if !rep.Pass() {
-				t.Fatalf("GoUILib audit failed for tab=%s lang=%s:\n%s", tab, lang, rep.FormatText())
+				t.Fatalf("GoUILib/v4 audit failed for tab=%s lang=%s:\n%s", tab, lang, rep.FormatText())
 			}
 		}
 	}
@@ -84,7 +87,6 @@ func TestSettingsUISavePreservesExistingSecrets(t *testing.T) {
 	ui := settingsui.New(kit)
 	handler := ui.Handler()
 
-	// Get CSRF cookie first
 	getRR := httptest.NewRecorder()
 	handler.ServeHTTP(getRR, httptest.NewRequest(http.MethodGet, "/settings?tab=email", nil))
 	cookies := getRR.Result().Cookies()
@@ -105,7 +107,7 @@ func TestSettingsUISavePreservesExistingSecrets(t *testing.T) {
 	form.Set("port", "587")
 	form.Set("encryption", "starttls")
 	form.Set("fromEmail", "noreply@bizflash.in")
-	form.Set("password", "") // blank must preserve existing password
+	form.Set("password", "")
 
 	postReq := httptest.NewRequest(http.MethodPost, "/settings/save/email", strings.NewReader(form.Encode()))
 	postReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")

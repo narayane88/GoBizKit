@@ -4,6 +4,22 @@ All notable changes to **GoBizKit** (`github.com/narayane88/GoBizKit`) are docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.1.0] - 2026-12-29
+
+### Upgraded — GoUILib `v4.0.0` (`github.com/narayane88/GoUILib/v4`)
+- **Official Go `/v4` Module Path (`go.mod`)**: Upgraded from the `v2.1.0` pseudo-version to official `github.com/narayane88/GoUILib/v4 v4.0.0`, cleanly isolated to `settingsui/` and `examples/demo/` (core SDK packages remain 100% Go stdlib).
+- **Modern CSS Architecture & Craft Layer (`settingsui/`)**:
+  - Powered by GoUILib v4's modular `@layer tokens, base, components, utilities;`, inline-size `@container` queries, and perceptual `oklch()` relative tints.
+  - Wired GoUILib v4's native 9-principle craft layer: staged form focus (`.ui-form-staged`), Hick's Law progressive disclosure (`Advanced Options` via `data-ui-expand-target` + `.ui-grow-panel` & `.ui-hick-actions`), scroll mask reveals (`data-ui-reveal="true"`), radial iris QR reveal + instant `overlays.Skeleton` placeholder, and `window.goui.confirm()` / `window.goui.announce()` feedback.
+- **Enterprise Shell & Live Quota Visualizations**:
+  - Added keyboard-navigable **`Ctrl+K` `overlays.CommandPalette`** (with responsive `layout.HideOn("mobile", ...)` navbar trigger) for instant jumping across Overview, Email, WhatsApp, License, Themes (including System `auto`), and Languages (`EN` / `HI` / `MR`).
+  - Added **`navigation.SkipLink`** + semantic `<main id="main-content">` landmark and **`composite.DensitySwitcher()`** (`compact` / `comfortable` / `spacious`, persisted via `gouilib_density` cookie).
+  - Added pure-SVG **`charts.MeterBar`** visualizations for **WhatsApp Message Credit Quota** and **License Device Activation Seats**, plus v4 icons (`icons.ShieldKey`, `icons.KeySquare`, `icons.CloudCog`).
+- **Production `settingsui.Options` Pass-Through**:
+  - Exposed GoUILib v4 production `web.Options` directly on `settingsui.Options`: `CSPNonce`, `FontCSS`, `StaticCSSURL`, `StaticJSURL`, `StaticCSSSRI`, `StaticJSSRI`, `OnlyThemes`, `OnError`, and automatic `<meta name="csrf-token">` injection (`CSRFTokenFn`) with dual `X-GoBizKit-CSRF` / `X-CSRF-Token` verification.
+- **i18n Parity & Audit Gates**:
+  - Added 5 new keys (`bizkit.advanced.*`, `bizkit.cmd.*`) across `en`, `hi`, and `mr`; passes `GoUILib/v4/audit.FullAudit` (including `R09`) with **0 `FAIL` findings**.
+
 ## [v1.0.1] - 2026-12-28
 
 ### Added

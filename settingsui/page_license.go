@@ -6,18 +6,19 @@ import (
 
 	"github.com/narayane88/GoBizKit/config"
 	"github.com/narayane88/GoBizKit/licensing"
-	"github.com/narayane88/GoUILib/components/buttons"
-	"github.com/narayane88/GoUILib/components/data"
-	"github.com/narayane88/GoUILib/components/forms"
-	"github.com/narayane88/GoUILib/components/layout"
-	"github.com/narayane88/GoUILib/components/overlays"
-	"github.com/narayane88/GoUILib/components/typography"
-	"github.com/narayane88/GoUILib/core"
-	"github.com/narayane88/GoUILib/icons"
+	"github.com/narayane88/GoUILib/v4/components/buttons"
+	"github.com/narayane88/GoUILib/v4/components/charts"
+	"github.com/narayane88/GoUILib/v4/components/data"
+	"github.com/narayane88/GoUILib/v4/components/forms"
+	"github.com/narayane88/GoUILib/v4/components/layout"
+	"github.com/narayane88/GoUILib/v4/components/overlays"
+	"github.com/narayane88/GoUILib/v4/components/typography"
+	"github.com/narayane88/GoUILib/v4/core"
+	"github.com/narayane88/GoUILib/v4/icons"
 )
 
 // LicensePanel renders the reusable bizflash.in License Activation, Validation,
-// Machine Identity, AMC Coverage, and Feature Keys (FEAT_*) settings page.
+// Machine Identity, AMC Coverage, Seat Meter, and Feature Keys (FEAT_*) settings page.
 func LicensePanel(st PageState) core.Node {
 	return core.NodeFunc(func(ctx *core.RenderContext) string {
 		l := st.Settings.License
@@ -31,6 +32,7 @@ func LicensePanel(st PageState) core.Node {
 		activationsNote := "Per-machine seat quota"
 		amcText := ctx.T("bizkit.lic.amcNone", "No AMC")
 		amcNote := "Annual Maintenance Contract"
+		var seatsUsed, seatsMax float64
 
 		if ls != nil {
 			if ls.Valid {
@@ -55,6 +57,8 @@ func LicensePanel(st PageState) core.Node {
 				}
 			}
 			if ls.License != nil && ls.License.MaxActivations > 0 {
+				seatsUsed = float64(ls.License.UsedActivations())
+				seatsMax = float64(ls.License.MaxActivations)
 				activationsText = fmt.Sprintf("%d / %d", ls.License.UsedActivations(), ls.License.MaxActivations)
 				activationsNote = fmt.Sprintf("Type: %s", fallbackDash(ls.License.Type))
 			}
@@ -73,7 +77,7 @@ func LicensePanel(st PageState) core.Node {
 
 		head := core.H("div", core.Attrs{"class": "gbk-page-head"},
 			core.H("div", core.Attrs{"class": "gbk-page-title-wrap"},
-				core.H("span", core.Attrs{"class": "gbk-icon-badge"}, icons.Render(icons.ShieldCheck, icons.Options{Size: core.SizeMD})),
+				core.H("span", core.Attrs{"class": "gbk-icon-badge"}, icons.Render(icons.ShieldKey, icons.Options{Size: core.SizeMD})),
 				core.H("div", nil,
 					typography.Heading(1, ctx.T("bizkit.lic.title", "License Manager (bizflash.in)")),
 					typography.Muted(ctx.T("bizkit.lic.subtitle", "Activate this machine, validate entitlements, inspect AMC coverage, and audit unlocked feature keys.")),
@@ -89,6 +93,20 @@ func LicensePanel(st PageState) core.Node {
 			{Label: "AMC Status", Value: amcText, Note: amcNote},
 		})
 
+		var seatMeter core.Node
+		if seatsMax > 0 {
+			rem := seatsMax - seatsUsed
+			if rem < 0 {
+				rem = 0
+			}
+			seatMeter = layout.Panel(
+				charts.MeterBar("Device Activation Seats", []charts.MeterSegment{
+					{Label: "Active Seats", Value: seatsUsed, Tone: core.TonePrimary},
+					{Label: "Available", Value: rem, Tone: core.ToneSuccess},
+				}, seatsMax),
+			)
+		}
+
 		var alerts []core.Node
 		if ls != nil {
 			if ls.FromOfflineCache {
@@ -102,7 +120,6 @@ func LicensePanel(st PageState) core.Node {
 			}
 		}
 
-		// Machine Identity & Live Lifecycle Card
 		metaPairs := []data.DescPair{
 			{Key: "Hostname", Value: st.Hostname},
 			{Key: "Product", Value: productLabel(ls, l.ProductID)},
@@ -128,7 +145,7 @@ func LicensePanel(st PageState) core.Node {
 					}),
 				),
 				data.DescriptionList(metaPairs),
-				layout.HStack(layout.StackProps{Wrap: true, Gap: "0.6rem"},
+				layout.HStack(layout.StackProps{Wrap: true, Gap: "0.6rem", Class: "ui-hick-actions"},
 					buttons.Button(buttons.Props{
 						Label:    ctx.T("bizkit.lic.activate", "Activate Device"),
 						Variant:  buttons.VariantSolid,
@@ -161,22 +178,25 @@ func LicensePanel(st PageState) core.Node {
 			),
 		)
 
-		// Configuration Form
 		keyHint := ctx.T("bizkit.secret.keep", "Leave blank to keep the currently saved encrypted secret.")
 		keyPlaceholder := "LIC-XXXX-XXXX-XXXX-XXXX"
 		if l.HasLicenseKey() {
 			keyPlaceholder = "Saved (" + config.MaskSecret(l.LicenseKey) + ")"
 		}
 
+		showAdv := ctx.T("bizkit.advanced.show", "Advanced Options")
+		hideAdv := ctx.T("bizkit.advanced.hide", "Hide Advanced Options")
+
 		cfgForm := core.H("form", core.Attrs{
 			"method": "POST",
 			"action": core.SafeURL(st.BasePath + "/save/license"),
+			"class":  "ui-form-staged",
 		},
 			core.H("input", core.Attrs{"type": "hidden", "name": "csrf_token", "value": st.CSRFToken}),
 			layout.VStack(layout.StackProps{Gap: "1rem"},
 				layout.HStack(layout.StackProps{Justify: "between", Align: "center", Wrap: true, Gap: "0.75rem"},
 					forms.Switch("lic-enabled", "enabled", "Enable software license enforcement", l.Enabled, false),
-					core.If(l.HasLicenseKey(), typography.Badge(ctx.T("bizkit.status.configured", "Configured"), core.ToneSuccess, typography.BadgeSoft, icons.Key)),
+					core.If(l.HasLicenseKey(), typography.Badge(ctx.T("bizkit.status.configured", "Configured"), core.ToneSuccess, typography.BadgeSoft, icons.KeySquare)),
 				),
 				core.H("div", core.Attrs{"class": "gbk-form-grid"},
 					forms.FormField(forms.FieldProps{ID: "lic-base-url", Label: "License Server URL", Required: true},
@@ -197,39 +217,61 @@ func LicensePanel(st PageState) core.Node {
 						forms.FormField(forms.FieldProps{ID: "lic-key", Label: "License Key", Hint: keyHint},
 							forms.PasswordInput(forms.InputProps{
 								ID: "lic-key", Name: "licenseKey", Value: "",
-								Placeholder: keyPlaceholder, EnterKeyHint: "next", AutoComplete: "off",
+								Placeholder: keyPlaceholder, EnterKeyHint: "done", AutoComplete: "off",
 							}),
 						),
 					),
-					forms.FormField(forms.FieldProps{ID: "lic-grace", Label: "Offline Grace Window (hours)", Hint: "0 disables offline cache fallback."},
-						forms.TextInput(forms.InputProps{
-							ID: "lic-grace", Name: "offlineGraceHours", Type: "number", Value: strconv.Itoa(l.OfflineGraceHours),
-							Placeholder: "72", InputMode: "numeric", EnterKeyHint: "next",
-						}),
-					),
-					forms.FormField(forms.FieldProps{ID: "lic-interval", Label: "Re-validation Interval (minutes)"},
-						forms.TextInput(forms.InputProps{
-							ID: "lic-interval", Name: "validateIntervalMinutes", Type: "number", Value: strconv.Itoa(l.ValidateIntervalMn),
-							Placeholder: "60", InputMode: "numeric", EnterKeyHint: "next",
-						}),
-					),
-					forms.FormField(forms.FieldProps{ID: "lic-machine-override", Label: "Machine ID Override (Optional)", Hint: "Leave blank to auto-detect hardware ID."},
-						forms.TextInput(forms.InputProps{
-							ID: "lic-machine-override", Name: "machineIdOverride", Value: l.MachineIDOverride,
-							Placeholder: st.MachineID, IconLeft: icons.Cpu,
-							AutoCapitalize: "none", EnterKeyHint: "next",
-						}),
-					),
-					forms.FormField(forms.FieldProps{ID: "lic-host-override", Label: "Hostname Override (Optional)"},
-						forms.TextInput(forms.InputProps{
-							ID: "lic-host-override", Name: "hostnameOverride", Value: l.HostnameOverride,
-							Placeholder: st.Hostname, IconLeft: icons.Monitor,
-							EnterKeyHint: "done",
-						}),
+				),
+				core.H("div", core.Attrs{"class": "gbk-adv-bar"},
+					buttons.Button(buttons.Props{
+						Label:    showAdv,
+						Variant:  buttons.VariantGhost,
+						Tone:     core.ToneSecondary,
+						Size:     core.SizeXS,
+						IconLeft: icons.Sliders,
+						Class:    "ui-disclosure-more",
+						Attrs: core.Attrs{
+							"data-ui-expand-target": "gbk-lic-adv",
+							"data-label-more":       showAdv,
+							"data-label-less":       hideAdv,
+							"aria-expanded":         "false",
+						},
+					}),
+				),
+				core.H("div", core.Attrs{"id": "gbk-lic-adv", "class": "ui-grow-panel", "hidden": core.BoolAttrValue},
+					layout.VStack(layout.StackProps{Gap: "0.9rem"},
+						core.H("div", core.Attrs{"class": "gbk-form-grid"},
+							forms.FormField(forms.FieldProps{ID: "lic-grace", Label: "Offline Grace Window (hours)", Hint: "0 disables offline cache fallback."},
+								forms.TextInput(forms.InputProps{
+									ID: "lic-grace", Name: "offlineGraceHours", Type: "number", Value: strconv.Itoa(l.OfflineGraceHours),
+									Placeholder: "72", InputMode: "numeric", EnterKeyHint: "next",
+								}),
+							),
+							forms.FormField(forms.FieldProps{ID: "lic-interval", Label: "Re-validation Interval (minutes)"},
+								forms.TextInput(forms.InputProps{
+									ID: "lic-interval", Name: "validateIntervalMinutes", Type: "number", Value: strconv.Itoa(l.ValidateIntervalMn),
+									Placeholder: "60", InputMode: "numeric", EnterKeyHint: "next",
+								}),
+							),
+							forms.FormField(forms.FieldProps{ID: "lic-machine-override", Label: "Machine ID Override (Optional)", Hint: "Leave blank to auto-detect hardware ID."},
+								forms.TextInput(forms.InputProps{
+									ID: "lic-machine-override", Name: "machineIdOverride", Value: l.MachineIDOverride,
+									Placeholder: st.MachineID, IconLeft: icons.Cpu,
+									AutoCapitalize: "none", EnterKeyHint: "next",
+								}),
+							),
+							forms.FormField(forms.FieldProps{ID: "lic-host-override", Label: "Hostname Override (Optional)"},
+								forms.TextInput(forms.InputProps{
+									ID: "lic-host-override", Name: "hostnameOverride", Value: l.HostnameOverride,
+									Placeholder: st.Hostname, IconLeft: icons.Monitor,
+									EnterKeyHint: "done",
+								}),
+							),
+						),
+						core.If(l.HasLicenseKey(), forms.Checkbox("lic-clear-key", "clearLicenseKey", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
 					),
 				),
-				layout.HStack(layout.StackProps{Justify: "between", Align: "center", Wrap: true, Gap: "0.75rem"},
-					core.If(l.HasLicenseKey(), forms.Checkbox("lic-clear-key", "clearLicenseKey", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
+				layout.HStack(layout.StackProps{Justify: "end", Align: "center", Wrap: true, Gap: "0.75rem", Class: "ui-hick-actions"},
 					buttons.Button(buttons.Props{
 						Type:     "submit",
 						Label:    ctx.T("bizkit.save", "Save Settings"),
@@ -246,7 +288,6 @@ func LicensePanel(st PageState) core.Node {
 			Subtitle: "Save your license key first, then click Activate Device or Validate Now.",
 		}, cfgForm)
 
-		// Feature Keys Table
 		var featRows [][]core.Node
 		if ls != nil {
 			if len(ls.Features) > 0 {
@@ -275,6 +316,7 @@ func LicensePanel(st PageState) core.Node {
 		featuresCard := layout.Card(layout.CardProps{
 			Title:    ctx.T("bizkit.lic.featuresTitle", "Unlocked Feature Keys (FEAT_*)"),
 			Subtitle: "Gate application modules strictly via kit.License().HasFeature(\"FEAT_...\").",
+			Attrs:    core.Attrs{"data-ui-reveal": "true"},
 		},
 			data.Table(data.TableProps{
 				Striped:       true,
@@ -292,6 +334,9 @@ func LicensePanel(st PageState) core.Node {
 		)
 
 		nodes := []core.Node{head, renderFlash(st.Flash), metrics}
+		if seatMeter != nil {
+			nodes = append(nodes, seatMeter)
+		}
 		nodes = append(nodes, alerts...)
 		nodes = append(nodes,
 			layout.ResponsiveGrid(layout.BreakpointCols{Base: 1, XL: 2}, "1.25rem",

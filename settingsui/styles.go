@@ -3,7 +3,8 @@ package settingsui
 import "fmt"
 
 // SettingsCSS returns minimal semantic-token styling scoped to GoBizKit settings panels.
-// Uses only GoUILib CSS custom properties (--ui-*) so all 58 themes work automatically.
+// Pairs with GoUILib/v4's modular @layer tokens, base, components, utilities cascade
+// and uses semantic var(--ui-*) tokens only so all 58 WCAG themes work automatically.
 const SettingsCSS = `
 .gbk-page-head {
   display: flex;
@@ -11,12 +12,13 @@ const SettingsCSS = `
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.25rem;
+  margin-block-end: 1.25rem;
 }
 .gbk-page-title-wrap {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-width: 0;
 }
 .gbk-icon-badge {
   display: inline-flex;
@@ -34,16 +36,11 @@ const SettingsCSS = `
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
-.gbk-form-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
 .gbk-col-span-2 {
   grid-column: span 2;
 }
 @media (max-width: 767px) {
-  .gbk-form-grid, .gbk-form-grid-3 {
+  .gbk-form-grid {
     grid-template-columns: 1fr;
   }
   .gbk-col-span-2 {
@@ -70,6 +67,14 @@ const SettingsCSS = `
   background: var(--ui-surface);
   padding: 0.5rem;
   border: 1px solid var(--ui-border);
+  transition: clip-path 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.gbk-qr-img.is-revealing {
+  animation: gbk-qr-iris 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes gbk-qr-iris {
+  from { clip-path: circle(0% at 50% 50%); opacity: 0.4; }
+  to   { clip-path: circle(75% at 50% 50%); opacity: 1; }
 }
 .gbk-preset-row {
   display: flex;
@@ -77,7 +82,7 @@ const SettingsCSS = `
   gap: 0.5rem;
 }
 .gbk-action-result {
-  margin-top: 0.75rem;
+  margin-block-start: 0.75rem;
 }
 .gbk-mono-box {
   display: flex;
@@ -93,13 +98,36 @@ const SettingsCSS = `
   word-break: break-all;
 }
 .gbk-main-pad {
-  padding: 1.25rem 0 4.5rem;
+  padding-block: 1.25rem 4.5rem;
+}
+.gbk-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 700;
+}
+.gbk-adv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: 0.25rem;
+}
+.ui-table .ui-code {
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gbk-qr-img.is-revealing {
+    animation: none;
+  }
 }
 `
 
 // ClientScript returns lightweight, zero-dependency JS powering live SMTP tests,
 // SMTP presets, WhatsApp QR code modal + auto-polling, device add/delete, number checks,
-// and License activate/validate/deactivate actions.
+// and License activate/validate/deactivate actions — wired directly into GoUILib/v4's
+// window.goui.confirm(), window.goui.toast(), and window.goui.announce() helpers.
 func ClientScript(basePath string) string {
 	return fmt.Sprintf(`
 (function () {
@@ -109,6 +137,17 @@ func ClientScript(basePath string) string {
   function toast(msg, tone) {
     if (window.goui && typeof window.goui.toast === "function") {
       window.goui.toast(msg, tone || "info");
+    }
+    if (window.goui && typeof window.goui.announce === "function") {
+      window.goui.announce(msg);
+    }
+  }
+
+  function confirmPulse(btn, msg) {
+    if (window.goui && typeof window.goui.confirm === "function") {
+      window.goui.confirm(btn, msg);
+    } else {
+      toast(msg, "success");
     }
   }
 
@@ -129,15 +168,21 @@ func ClientScript(basePath string) string {
     }
   }
 
+  function readCSRF() {
+    var inp = document.querySelector('input[name="csrf_token"]');
+    if (inp && inp.value) return inp.value;
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? (meta.getAttribute("content") || "") : "";
+  }
+
   async function postJSON(path, body) {
-    var csrf = "";
-    var meta = document.querySelector('input[name="csrf_token"]');
-    if (meta) csrf = meta.value;
+    var csrf = readCSRF();
     var res = await fetch(BASE + path, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-GoBizKit-CSRF": csrf
+        "X-GoBizKit-CSRF": csrf,
+        "X-CSRF-Token": csrf
       },
       body: JSON.stringify(body || {})
     });
@@ -160,13 +205,18 @@ func ClientScript(basePath string) string {
     stopQRPoll();
     var modal = document.getElementById("gbk-qr-modal");
     var img = document.getElementById("gbk-qr-img");
+    var skel = document.getElementById("gbk-qr-skeleton");
     var statusEl = document.getElementById("gbk-qr-status");
     var nameEl = document.getElementById("gbk-qr-device-name");
     if (!modal) return;
     modal.hidden = false;
     if (nameEl) nameEl.textContent = deviceId;
     if (statusEl) statusEl.textContent = "Loading QR code...";
-    if (img) img.hidden = true;
+    if (img) {
+      img.hidden = true;
+      img.classList.remove("is-revealing");
+    }
+    if (skel) skel.hidden = false;
 
     async function fetchQR() {
       try {
@@ -177,17 +227,21 @@ func ClientScript(basePath string) string {
         }
         if (data.status === "CONNECTED") {
           stopQRPoll();
+          if (skel) skel.hidden = true;
           if (statusEl) statusEl.textContent = "Connected! Reloading device list...";
           toast("WhatsApp device connected!", "success");
-          setTimeout(function () { window.location.reload(); }, 1000);
+          setTimeout(function () { window.location.reload(); }, 900);
           return;
         }
         if (data.dataUri && img) {
           img.src = data.dataUri;
+          if (skel) skel.hidden = true;
           img.hidden = false;
+          img.classList.add("is-revealing");
         }
         if (statusEl) statusEl.textContent = "Status: " + (data.status || "AUTHENTICATING") + " — waiting for scan...";
       } catch (e) {
+        if (skel) skel.hidden = true;
         if (statusEl) statusEl.textContent = e.message;
       }
     }
@@ -202,7 +256,7 @@ func ClientScript(basePath string) string {
           stopQRPoll();
           if (statusEl) statusEl.textContent = "Connected! Reloading...";
           toast("WhatsApp device connected!", "success");
-          setTimeout(function () { window.location.reload(); }, 900);
+          setTimeout(function () { window.location.reload(); }, 800);
         }
       } catch (_) {}
     }, 3000);
@@ -217,7 +271,7 @@ func ClientScript(basePath string) string {
       if (h) h.value = preset.getAttribute("data-host") || "";
       if (p) p.value = preset.getAttribute("data-port") || "587";
       if (e) e.value = preset.getAttribute("data-enc") || "starttls";
-      toast("Preset applied: " + preset.getAttribute("data-gbk-smtp-preset"), "info");
+      confirmPulse(preset, "Preset applied: " + preset.getAttribute("data-gbk-smtp-preset"));
       return;
     }
 
@@ -225,18 +279,19 @@ func ClientScript(basePath string) string {
     if (!btn) return;
     var action = btn.getAttribute("data-gbk-action");
     btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
     try {
       if (action === "email-test-conn") {
         var res = await postJSON("/api/email/test-connection", {});
         setStatusBox("gbk-email-result", true, "SMTP Connection Verified", res.message || "Connected and authenticated successfully.");
-        toast("SMTP connection verified", "success");
+        confirmPulse(btn, "SMTP connection verified");
       } else if (action === "email-send-test") {
         var to = (document.getElementById("email-test-to") || {}).value || "";
         var sub = (document.getElementById("email-test-subject") || {}).value || "";
         var note = (document.getElementById("email-test-note") || {}).value || "";
         var res2 = await postJSON("/api/email/send-test", { to: to, subject: sub, note: note });
         setStatusBox("gbk-email-result", true, "Test Email Sent", res2.message || ("Delivered to " + to));
-        toast("Test email sent to " + to, "success");
+        confirmPulse(btn, "Test email sent to " + to);
       } else if (action === "wa-scan-qr") {
         await openQRModal(btn.getAttribute("data-device-id") || "");
       } else if (action === "wa-refresh-qr") {
@@ -251,6 +306,7 @@ func ClientScript(basePath string) string {
           var rnd = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, "0");
           inp.value = "wa_" + stamp + "_" + rnd;
           inp.focus();
+          confirmPulse(btn, "Device name generated");
         }
       } else if (action === "wa-add-device") {
         var dn = (document.getElementById("wa-new-device-name") || {}).value || "";
@@ -261,7 +317,7 @@ func ClientScript(basePath string) string {
         var added = await postJSON("/api/whatsapp/devices/add", { deviceName: dn, serverId: sid, description: desc, setAsDefault: setDef });
         var addModal = document.getElementById("gbk-wa-add-modal");
         if (addModal) addModal.hidden = true;
-        toast("Device created: " + (added.deviceName || dn), "success");
+        confirmPulse(btn, "Device created: " + (added.deviceName || dn));
         await openQRModal(added.deviceId || added.deviceName || dn);
       } else if (action === "wa-delete-device") {
         var delId = btn.getAttribute("data-device-id") || "";
@@ -278,7 +334,7 @@ func ClientScript(basePath string) string {
         var wmed = (document.getElementById("wa-test-media") || {}).value || "";
         var wres = await postJSON("/api/whatsapp/send-test", { to: wto, deviceName: wdev, message: wmsg, mediaUrl: wmed });
         setStatusBox("gbk-wa-result", true, "Message Queued", "Queue ID: " + (wres.queueId || "-") + " · Remaining Credits: " + (wres.remainingCredits != null ? wres.remainingCredits : "-"));
-        toast("WhatsApp message queued!", "success");
+        confirmPulse(btn, "WhatsApp message queued!");
       } else if (action === "wa-check-number") {
         var cphone = (document.getElementById("wa-check-phone") || {}).value || "";
         var cdev = (document.getElementById("wa-check-device") || {}).value || "";
@@ -287,16 +343,21 @@ func ClientScript(basePath string) string {
           cres.isOnWhatsApp ? ("Registered on WhatsApp: " + cres.phoneNumber) : ("Not on WhatsApp: " + cres.phoneNumber),
           cres.jid ? ("JID: " + cres.jid + (cres.businessAccount ? " · Business Account" : "")) : ""
         );
+        if (cres.isOnWhatsApp) confirmPulse(btn, "Number is registered on WhatsApp");
       } else if (action === "lic-activate") {
         var ares = await postJSON("/api/license/activate", {});
         setStatusBox("gbk-lic-result", true, "Device Activated", ares.message || "License activated on this machine.");
-        toast("License activated!", "success");
-        setTimeout(function () { window.location.reload(); }, 900);
+        confirmPulse(btn, "License activated!");
+        setTimeout(function () { window.location.reload(); }, 850);
       } else if (action === "lic-validate") {
         var vres = await postJSON("/api/license/validate", {});
         setStatusBox("gbk-lic-result", Boolean(vres.valid), vres.valid ? "License Valid" : "License Invalid", vres.message || "");
-        toast(vres.valid ? "License validated!" : "License validation failed", vres.valid ? "success" : "danger");
-        setTimeout(function () { window.location.reload(); }, 900);
+        if (vres.valid) {
+          confirmPulse(btn, "License validated!");
+        } else {
+          toast("License validation failed", "danger");
+        }
+        setTimeout(function () { window.location.reload(); }, 850);
       } else if (action === "lic-deactivate") {
         if (!window.confirm("Deactivate this machine and release its activation slot?")) {
           return;
@@ -304,7 +365,7 @@ func ClientScript(basePath string) string {
         var dres = await postJSON("/api/license/deactivate", {});
         setStatusBox("gbk-lic-result", true, "Machine Deactivated", dres.message || "Activation slot released.");
         toast("Machine deactivated", "warning");
-        setTimeout(function () { window.location.reload(); }, 900);
+        setTimeout(function () { window.location.reload(); }, 850);
       }
     } catch (err) {
       var target = "gbk-email-result";
@@ -314,6 +375,7 @@ func ClientScript(basePath string) string {
       toast(err.message || "Action failed", "danger");
     } finally {
       btn.disabled = false;
+      btn.removeAttribute("aria-busy");
     }
   });
 })();

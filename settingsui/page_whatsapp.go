@@ -5,19 +5,20 @@ import (
 	"strconv"
 
 	"github.com/narayane88/GoBizKit/config"
-	"github.com/narayane88/GoUILib/components/buttons"
-	"github.com/narayane88/GoUILib/components/data"
-	"github.com/narayane88/GoUILib/components/forms"
-	"github.com/narayane88/GoUILib/components/layout"
-	"github.com/narayane88/GoUILib/components/navigation"
-	"github.com/narayane88/GoUILib/components/overlays"
-	"github.com/narayane88/GoUILib/components/typography"
-	"github.com/narayane88/GoUILib/core"
-	"github.com/narayane88/GoUILib/icons"
+	"github.com/narayane88/GoUILib/v4/components/buttons"
+	"github.com/narayane88/GoUILib/v4/components/charts"
+	"github.com/narayane88/GoUILib/v4/components/data"
+	"github.com/narayane88/GoUILib/v4/components/forms"
+	"github.com/narayane88/GoUILib/v4/components/layout"
+	"github.com/narayane88/GoUILib/v4/components/navigation"
+	"github.com/narayane88/GoUILib/v4/components/overlays"
+	"github.com/narayane88/GoUILib/v4/components/typography"
+	"github.com/narayane88/GoUILib/v4/core"
+	"github.com/narayane88/GoUILib/v4/icons"
 )
 
 // WhatsAppPanel renders the reusable wa.bizflash.in Gateway, Device & QR Pairing,
-// Quota, Number Check, Queue, and Test Messaging settings page.
+// Quota Meter, Number Check, Queue, and Test Messaging settings page.
 func WhatsAppPanel(st PageState) core.Node {
 	return core.NodeFunc(func(ctx *core.RenderContext) string {
 		wa := st.Settings.WhatsApp
@@ -31,15 +32,22 @@ func WhatsAppPanel(st PageState) core.Node {
 
 		pkgName := "—"
 		creditsStr := "—"
+		var msgLimit, msgUsed, msgRem float64
 		if st.WASubscription != nil {
 			if v, ok := st.WASubscription.CurrentPackage["name"]; ok && v != nil {
 				pkgName = fmt.Sprint(v)
 			}
+			msgLimit = asFloat(st.WASubscription.CurrentPackage["messageLimit"])
+			msgUsed = asFloat(st.WASubscription.Usage["messagesUsed"])
 			for _, k := range []string{"remainingCredits", "messagesRemaining", "creditsRemaining"} {
 				if v, ok := st.WASubscription.Usage[k]; ok && v != nil {
 					creditsStr = fmt.Sprint(v)
+					msgRem = asFloat(v)
 					break
 				}
+			}
+			if msgLimit == 0 && (msgUsed > 0 || msgRem > 0) {
+				msgLimit = msgUsed + msgRem
 			}
 		}
 		queuePending := "0"
@@ -81,6 +89,20 @@ func WhatsAppPanel(st PageState) core.Node {
 			{Label: "Active Queue", Value: queuePending, Note: "Pending + Processing"},
 		})
 
+		var quotaMeter core.Node
+		if msgLimit > 0 {
+			usedTone := core.TonePrimary
+			if msgUsed/msgLimit >= 0.85 {
+				usedTone = core.ToneWarning
+			}
+			quotaMeter = layout.Panel(
+				charts.MeterBar("WhatsApp Message Credit Quota", []charts.MeterSegment{
+					{Label: "Used", Value: msgUsed, Tone: usedTone},
+					{Label: "Remaining", Value: msgRem, Tone: core.ToneSuccess},
+				}, msgLimit),
+			)
+		}
+
 		var alerts []core.Node
 		if st.WAErr != "" {
 			alerts = append(alerts, overlays.Alert("Gateway Notice", st.WAErr, core.ToneWarning, true))
@@ -98,7 +120,6 @@ func WhatsAppPanel(st PageState) core.Node {
 			}
 		}
 
-		// Server options
 		serverOpts := []forms.SelectOption{
 			{Value: "", Label: "Auto-select recommended active server", Selected: wa.DefaultServerID == ""},
 		}
@@ -124,6 +145,9 @@ func WhatsAppPanel(st PageState) core.Node {
 		if wa.HasAPIKey() {
 			apiPlaceholder = "Saved (" + config.MaskSecret(wa.APIKey) + ")"
 		}
+
+		showAdv := ctx.T("bizkit.advanced.show", "Advanced Options")
+		hideAdv := ctx.T("bizkit.advanced.hide", "Hide Advanced Options")
 
 		// Default device selector (live dropdown when devices exist, fallback text input otherwise)
 		var defaultDeviceControl core.Node
@@ -169,12 +193,13 @@ func WhatsAppPanel(st PageState) core.Node {
 		cfgForm := core.H("form", core.Attrs{
 			"method": "POST",
 			"action": core.SafeURL(st.BasePath + "/save/whatsapp"),
+			"class":  "ui-form-staged",
 		},
 			core.H("input", core.Attrs{"type": "hidden", "name": "csrf_token", "value": st.CSRFToken}),
 			layout.VStack(layout.StackProps{Gap: "1rem"},
 				layout.HStack(layout.StackProps{Justify: "between", Align: "center", Wrap: true, Gap: "0.75rem"},
 					forms.Switch("wa-enabled", "enabled", "Enable WhatsApp messaging integration", wa.Enabled, false),
-					core.If(wa.HasAPIKey(), typography.Badge(ctx.T("bizkit.status.configured", "Configured"), core.ToneSuccess, typography.BadgeSoft, icons.Key)),
+					core.If(wa.HasAPIKey(), typography.Badge(ctx.T("bizkit.status.configured", "Configured"), core.ToneSuccess, typography.BadgeSoft, icons.KeySquare)),
 				),
 				core.H("div", core.Attrs{"class": "gbk-form-grid"},
 					forms.FormField(forms.FieldProps{ID: "wa-base-url", Label: "WhatsApp Server Base URL", Required: true},
@@ -193,25 +218,47 @@ func WhatsAppPanel(st PageState) core.Node {
 					forms.FormField(forms.FieldProps{ID: "wa-default-device", Label: "Default Device Name (deviceName)", Hint: "Auto-detects your connected device when left blank."},
 						defaultDeviceControl,
 					),
-					forms.FormField(forms.FieldProps{ID: "wa-default-server", Label: "Preferred Server Node"},
-						forms.Select("wa-default-server", "defaultServerId", serverOpts, ""),
-					),
 					forms.FormField(forms.FieldProps{ID: "wa-country-code", Label: "Default Country Code (E.164)"},
 						forms.TextInput(forms.InputProps{
 							ID: "wa-country-code", Name: "defaultCountryCode", Value: wa.DefaultCountryCode,
 							Placeholder: "+91", IconLeft: icons.Phone,
-							InputMode: "tel", EnterKeyHint: "next",
-						}),
-					),
-					forms.FormField(forms.FieldProps{ID: "wa-timeout", Label: "HTTP Timeout (seconds)"},
-						forms.TextInput(forms.InputProps{
-							ID: "wa-timeout", Name: "timeoutSeconds", Type: "number", Value: strconv.Itoa(wa.TimeoutSeconds),
-							Placeholder: "20", InputMode: "numeric", EnterKeyHint: "done",
+							InputMode: "tel", EnterKeyHint: "done",
 						}),
 					),
 				),
-				layout.HStack(layout.StackProps{Justify: "between", Align: "center", Wrap: true, Gap: "0.75rem"},
-					core.If(wa.HasAPIKey(), forms.Checkbox("wa-clear-key", "clearApiKey", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
+				core.H("div", core.Attrs{"class": "gbk-adv-bar"},
+					buttons.Button(buttons.Props{
+						Label:    showAdv,
+						Variant:  buttons.VariantGhost,
+						Tone:     core.ToneSecondary,
+						Size:     core.SizeXS,
+						IconLeft: icons.CloudCog,
+						Class:    "ui-disclosure-more",
+						Attrs: core.Attrs{
+							"data-ui-expand-target": "gbk-wa-adv",
+							"data-label-more":       showAdv,
+							"data-label-less":       hideAdv,
+							"aria-expanded":         "false",
+						},
+					}),
+				),
+				core.H("div", core.Attrs{"id": "gbk-wa-adv", "class": "ui-grow-panel", "hidden": core.BoolAttrValue},
+					layout.VStack(layout.StackProps{Gap: "0.9rem"},
+						core.H("div", core.Attrs{"class": "gbk-form-grid"},
+							forms.FormField(forms.FieldProps{ID: "wa-default-server", Label: "Preferred Server Node"},
+								forms.Select("wa-default-server", "defaultServerId", serverOpts, ""),
+							),
+							forms.FormField(forms.FieldProps{ID: "wa-timeout", Label: "HTTP Timeout (seconds)"},
+								forms.TextInput(forms.InputProps{
+									ID: "wa-timeout", Name: "timeoutSeconds", Type: "number", Value: strconv.Itoa(wa.TimeoutSeconds),
+									Placeholder: "20", InputMode: "numeric", EnterKeyHint: "done",
+								}),
+							),
+						),
+						core.If(wa.HasAPIKey(), forms.Checkbox("wa-clear-key", "clearApiKey", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
+					),
+				),
+				layout.HStack(layout.StackProps{Justify: "end", Align: "center", Wrap: true, Gap: "0.75rem", Class: "ui-hick-actions"},
 					buttons.Button(buttons.Props{
 						Type:     "submit",
 						Label:    ctx.T("bizkit.save", "Save Settings"),
@@ -228,7 +275,6 @@ func WhatsAppPanel(st PageState) core.Node {
 			Subtitle: "Connects to public /api/v1/* endpoints using Bearer API Key authentication.",
 		}, cfgForm)
 
-		// Devices Table
 		devRows := make([][]core.Node, 0, len(st.WADevices))
 		for _, d := range st.WADevices {
 			tone := core.ToneWarning
@@ -299,7 +345,6 @@ func WhatsAppPanel(st PageState) core.Node {
 			}),
 		)
 
-		// Device dropdown choices for tester tabs
 		devOpts := make([]forms.SelectOption, 0, len(st.WADevices)+1)
 		if wa.DefaultDeviceName != "" {
 			devOpts = append(devOpts, forms.SelectOption{Value: wa.DefaultDeviceName, Label: wa.DefaultDeviceName + " (default)", Selected: true})
@@ -314,7 +359,7 @@ func WhatsAppPanel(st PageState) core.Node {
 			devOpts = append(devOpts, forms.SelectOption{Value: "", Label: "Configure or add a device first"})
 		}
 
-		sendTab := layout.VStack(layout.StackProps{Gap: "0.9rem"},
+		sendTab := layout.VStack(layout.StackProps{Gap: "0.9rem", Class: "ui-form-staged"},
 			core.H("div", core.Attrs{"class": "gbk-form-grid"},
 				forms.FormField(forms.FieldProps{ID: "wa-test-to", Label: "Recipient Phone (E.164 or 10-digit)", Required: true},
 					forms.TextInput(forms.InputProps{
@@ -347,7 +392,7 @@ func WhatsAppPanel(st PageState) core.Node {
 			}),
 		)
 
-		checkTab := layout.VStack(layout.StackProps{Gap: "0.9rem"},
+		checkTab := layout.VStack(layout.StackProps{Gap: "0.9rem", Class: "ui-form-staged"},
 			core.H("div", core.Attrs{"class": "gbk-form-grid"},
 				forms.FormField(forms.FieldProps{ID: "wa-check-phone", Label: "Phone Number to Verify", Required: true},
 					forms.TextInput(forms.InputProps{
@@ -404,6 +449,7 @@ func WhatsAppPanel(st PageState) core.Node {
 		toolsCard := layout.Card(layout.CardProps{
 			Title:    "WhatsApp Diagnostics & Testing",
 			Subtitle: "Verify live number registration, queue test messages, and inspect delivery logs.",
+			Attrs:    core.Attrs{"data-ui-reveal": "true"},
 		},
 			navigation.Tabs("gbk-wa-tools", navigation.TabsPill, []navigation.TabItem{
 				{ID: "send", Label: ctx.T("bizkit.wa.sendTest", "Send Test Message"), Icon: icons.Send, Content: sendTab, Active: true},
@@ -413,18 +459,17 @@ func WhatsAppPanel(st PageState) core.Node {
 			core.H("div", core.Attrs{"id": "gbk-wa-result", "class": "gbk-action-result", "hidden": core.BoolAttrValue}),
 		)
 
-		// Add Device Modal
 		addDeviceModal := overlays.Modal(overlays.ModalProps{
 			ID:       "gbk-wa-add-modal",
 			Title:    ctx.T("bizkit.wa.addDevice", "Add Device"),
 			Subtitle: "Creates a new session on wa.bizflash.in (auto-names if left blank) and opens the QR scanner.",
 			Size:     core.SizeMD,
-			Body: layout.VStack(layout.StackProps{Gap: "0.9rem"},
+			Body: layout.VStack(layout.StackProps{Gap: "0.9rem", Class: "ui-form-staged"},
 				forms.FormField(forms.FieldProps{ID: "wa-new-device-name", Label: "Device Name (Optional — Auto-generated if blank)", Hint: "Letters, numbers, underscores, and hyphens only. Leave blank or click Auto to generate."},
 					layout.HStack(layout.StackProps{Gap: "0.5rem", Align: "center"},
 						forms.TextInput(forms.InputProps{
 							ID: "wa-new-device-name", Name: "newDeviceName",
-							Placeholder: "Auto-generated (e.g. wa_20261228_130500_a1b2)", IconLeft: icons.Smartphone,
+							Placeholder: "Auto-generated (e.g. wa_20261229_101500_a1b2)", IconLeft: icons.Smartphone,
 							AutoCapitalize: "none", EnterKeyHint: "next",
 						}),
 						buttons.Button(buttons.Props{
@@ -465,7 +510,6 @@ func WhatsAppPanel(st PageState) core.Node {
 			),
 		})
 
-		// Live QR Code Pairing Modal
 		qrModal := overlays.Modal(overlays.ModalProps{
 			ID:       "gbk-qr-modal",
 			Title:    ctx.T("bizkit.wa.qrTitle", "Pair WhatsApp Device"),
@@ -473,6 +517,7 @@ func WhatsAppPanel(st PageState) core.Node {
 			Size:     core.SizeSM,
 			Body: core.H("div", core.Attrs{"class": "gbk-qr-stage"},
 				core.H("div", core.Attrs{"id": "gbk-qr-device-name", "class": "ui-code"}, core.Text("")),
+				core.H("div", core.Attrs{"id": "gbk-qr-skeleton"}, overlays.Skeleton("220px", "220px", "0.5rem")),
 				core.H("img", core.Attrs{
 					"id":     "gbk-qr-img",
 					"class":  "gbk-qr-img",
@@ -503,6 +548,9 @@ func WhatsAppPanel(st PageState) core.Node {
 		})
 
 		nodes := []core.Node{head, renderFlash(st.Flash), metrics}
+		if quotaMeter != nil {
+			nodes = append(nodes, quotaMeter)
+		}
 		nodes = append(nodes, alerts...)
 		nodes = append(nodes, configCard, devicesCard, toolsCard, addDeviceModal, qrModal)
 		return layout.VStack(layout.StackProps{Gap: "1.25rem"}, nodes...).Render(ctx)
@@ -515,4 +563,22 @@ func truncateStr(s string, maxLen int) string {
 		return s
 	}
 	return string(r[:maxLen]) + "…"
+}
+
+func asFloat(v any) float64 {
+	switch n := v.(type) {
+	case float64:
+		return n
+	case float32:
+		return float64(n)
+	case int:
+		return float64(n)
+	case int64:
+		return float64(n)
+	case string:
+		if f, err := strconv.ParseFloat(n, 64); err == nil {
+			return f
+		}
+	}
+	return 0
 }

@@ -6,13 +6,13 @@
   <a href="https://github.com/narayane88/GoBizKit/releases/latest"><img src="https://img.shields.io/github/v/release/narayane88/GoBizKit?color=0ea5e9&label=release&style=flat-square" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26+" />
   <img src="https://img.shields.io/badge/Core_SDK-Pure_Stdlib-16a34a?style=flat-square" alt="Pure Stdlib Core" />
-  <img src="https://img.shields.io/badge/Settings_UI-GoUILib_v2.1.0-7c3aed?style=flat-square" alt="GoUILib v2.1.0" />
+  <img src="https://img.shields.io/badge/Settings_UI-GoUILib_v4.0.0-7c3aed?style=flat-square" alt="GoUILib v4.0.0" />
   <img src="https://img.shields.io/badge/Languages-EN_%7C_%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80_%7C_%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80-ec4899?style=flat-square" alt="EN HI MR" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=flat-square" alt="MIT License" />
 </p>
 
 <p>
-  <strong>GoBizKit</strong> is an installable Go <code>1.26+</code> library combining <strong>SMTP Email</strong>, <strong>WhatsApp Gateway (<code>wa.bizflash.in</code>)</strong>, and <strong>License &amp; AMC Management (<code>bizflash.in</code>)</strong> with <strong>AES-256-GCM encrypted persistence</strong> and modern, responsive, multilingual <strong>reusable settings pages</strong> powered by <a href="https://github.com/narayane88/GoUILib/releases/tag/v2.1.0">GoUILib v2.1.0</a>.
+  <strong>GoBizKit</strong> is an installable Go <code>1.26+</code> library combining <strong>SMTP Email</strong>, <strong>WhatsApp Gateway (<code>wa.bizflash.in</code>)</strong>, and <strong>License &amp; AMC Management (<code>bizflash.in</code>)</strong> with <strong>AES-256-GCM encrypted persistence</strong> and modern, responsive, multilingual <strong>reusable settings pages</strong> powered by <a href="https://github.com/narayane88/GoUILib/releases/tag/v4.0.0">GoUILib v4.0.0</a>.
 </p>
 
 <p>
@@ -31,17 +31,17 @@
 
 ## Install
 
-Requires **Go `1.26+`**. Core packages (`config`, `store`, `email`, `whatsapp`, `licensing`) use the **Go standard library only**. `github.com/narayane88/GoUILib` is imported **strictly inside `settingsui/`** for UI rendering — never vendored or copied — so your project continues using `GoUILib` directly.
+Requires **Go `1.26+`**. Core packages (`config`, `store`, `email`, `whatsapp`, `licensing`) use the **Go standard library only**. `github.com/narayane88/GoUILib/v4` (`v4.0.0`) is imported **strictly inside `settingsui/`** for UI rendering — never vendored or copied — so your project continues using `GoUILib/v4` directly.
 
 ```bash
-go get github.com/narayane88/GoBizKit@v1.0.0
+go get github.com/narayane88/GoBizKit@v1.1.0
 ```
 
 ---
 
 ## Visual Guide — Reusable Settings Pages
 
-Mount all 4 responsive settings pages in two lines (`mux.Handle("/settings/", ui.Handler())`) or embed individual `core.Node` panels inside your own `GoUILib` Web or Desktop app. Every page adapts cleanly across **58 WCAG-verified themes**, **320px–4K screens**, and **English / हिन्दी / मराठी** with optional Devanagari digits (`०-९`).
+Mount all 4 responsive settings pages in two lines (`mux.Handle("/settings/", ui.Handler())`) or embed individual `core.Node` panels inside your own `GoUILib/v4` Web or Desktop app. Every page adapts cleanly across **58 WCAG-verified themes** (plus `auto` system mode), **383 SVG icons**, **`@layer` + `@container` + `oklch()` CSS**, **`Ctrl+K` Command Palette**, **Density Switcher**, **320px–4K screens**, and **English / हिन्दी / मराठी** with optional Devanagari digits (`०-९`).
 
 ### 1. Unified System & Integration Health (`Overview` — Cobalt Theme)
 Live health cockpit showing SMTP status, WhatsApp connected devices, license validity, AMC coverage, and encrypted security posture.
@@ -54,12 +54,12 @@ STARTTLS (`587`) / SMTPS (`465`) / Plain configuration, one-click provider prese
 <img src="docs/screenshots/email-settings.png" alt="GoBizKit Email SMTP settings page in Studio theme" width="100%" />
 
 ### 3. WhatsApp Gateway & Live QR Pairing (`WhatsApp` — Cobalt Theme)
-Full `https://wa.bizflash.in` `/api/v1/*` console with active package & credit quota strip, Bearer API key management, server selector, live device table with **Add Device** & **Scan QR** auto-polling modal, WhatsApp number checker, test sender, and delivery history.
+Full `https://wa.bizflash.in` `/api/v1/*` console with active package & pure-SVG `charts.MeterBar` credit quota gauge, Bearer API key management, auto-detecting default device dropdown, collapsible Advanced Options, live device table with **Add Device** (auto-naming) & **Scan QR** auto-polling modal, WhatsApp number checker, test sender, and delivery history.
 
 <img src="docs/screenshots/whatsapp-settings.png" alt="GoBizKit WhatsApp wa.bizflash.in settings page in Cobalt theme" width="100%" />
 
 ### 4. License Manager, AMC & Feature Keys (`License` — Dusk Dark Theme)
-Full `https://bizflash.in` console with zero-CGo hardware **Machine ID** copy box, **Activate / Validate / Deactivate** controls, expiry & activation seat metrics, AMC renewal alerts, HMAC-signed offline grace window, and unlocked `FEAT_*` feature ledger.
+Full `https://bizflash.in` console with zero-CGo hardware **Machine ID** copy box, **Activate / Validate / Deactivate** controls, expiry metrics & pure-SVG `charts.MeterBar` activation seat gauge, AMC renewal alerts, HMAC-signed offline grace window, and unlocked `FEAT_*` feature ledger.
 
 <img src="docs/screenshots/license-settings.png" alt="GoBizKit License Manager bizflash.in settings page in Dusk dark theme" width="100%" />
 
@@ -86,7 +86,7 @@ Compact `LanguageIconMenu` + `ThemeIconMenu`, Devanagari numeral toggle (`०-�
 | `github.com/narayane88/GoBizKit/email` | Stdlib only | Pure Go SMTP (STARTTLS/SMTPS/Plain, AUTH PLAIN/LOGIN), MIME + attachments, UTF-8/Devanagari subjects, 6 templates |
 | `github.com/narayane88/GoBizKit/whatsapp` | Stdlib only | Complete `wa.bizflash.in` `/api/v1/*` client (all 11 endpoints), E.164 phone normalizer, structured `*APIError` |
 | `github.com/narayane88/GoBizKit/licensing` | Stdlib only | Complete `bizflash.in` client (`/api/licenses/*` & `/api/v1/validate`), zero-CGo `MachineID()`, `HasFeature("FEAT_*")`, AMC helpers, HMAC-signed offline grace cache, HTTP middlewares |
-| `github.com/narayane88/GoBizKit/settingsui` | `GoUILib v2.1.0` | Reusable standalone `http.Handler` + embeddable `core.Node` panels (`OverviewPanel`, `EmailPanel`, `WhatsAppPanel`, `LicensePanel`), CSRF, EN/HI/MR i18n |
+| `github.com/narayane88/GoBizKit/settingsui` | `GoUILib/v4@v4.0.0` | Reusable standalone `http.Handler` + embeddable `core.Node` panels (`OverviewPanel`, `EmailPanel`, `WhatsAppPanel`, `LicensePanel`), `Ctrl+K` CommandPalette, `DensitySwitcher`, `charts.MeterBar`, CSRF, CSP/SRI options, EN/HI/MR i18n |
 
 ---
 
@@ -170,9 +170,9 @@ mux.Handle("/api/gst/", licensing.RequireFeature(kit.License(), "FEAT_BIZERP_GST
 
 ---
 
-## Embedding Into Your Own `GoUILib` Project
+## Embedding Into Your Own `GoUILib/v4` Project
 
-If your project already uses `github.com/narayane88/GoUILib` directly, pass your own `*theme.Manager`, `*i18n.Catalog`, and `*web.Renderer` to `settingsui.New(...)`, and embed any panel directly inside your existing Navbar/Sidebar or Desktop window:
+If your project already uses `github.com/narayane88/GoUILib/v4` directly, pass your own `*theme.Manager`, `*i18n.Catalog`, and `*web.Renderer` (or v4 production options like `CSPNonce`, `StaticCSSURL`/`StaticCSSSRI`, `OnlyThemes`, `FontCSS`, `OnError`) to `settingsui.New(...)`, and embed any panel directly inside your existing Navbar/Sidebar or Desktop window:
 
 ```go
 settingsui.RegisterI18n(myCatalog)

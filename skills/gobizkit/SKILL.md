@@ -1,6 +1,6 @@
 ---
 name: gobizkit
-description: Integrate Email (SMTP), WhatsApp (wa.bizflash.in), License Manager (bizflash.in), encrypted settings storage, and reusable GoUILib v2.1.0 settings pages into any Go 1.26+ project using github.com/narayane88/GoBizKit.
+description: Integrate Email (SMTP), WhatsApp (wa.bizflash.in), License Manager (bizflash.in), encrypted settings storage, and reusable GoUILib v4.0.0 settings pages into any Go 1.26+ project using github.com/narayane88/GoBizKit.
 ---
 
 # GoBizKit Integration Skill
@@ -9,7 +9,7 @@ Use this skill when adding **Email (SMTP)**, **WhatsApp (`wa.bizflash.in`)**, **
 
 ## Install
 ```bash
-go get github.com/narayane88/GoBizKit@v1.0.0
+go get github.com/narayane88/GoBizKit@v1.1.0
 ```
 
 ## Integration Workflow
@@ -22,7 +22,7 @@ go get github.com/narayane88/GoBizKit@v1.0.0
    - **Licensing (`bizflash.in`):** `kit.License().Activate(...)`, `Validate(...)`, `HasFeature("FEAT_...")`, `IsAMCActive()`, and `licensing.RequireFeature(...)` middleware.
 3. **Mount or Embed Reusable Settings Pages (`settingsui/`):**
    - **Quick Mount:** `mux.Handle("/settings/", adminAuthMiddleware(settingsui.New(kit).Handler()))`.
-   - **Embed in Host `GoUILib` App:** Call `settingsui.RegisterI18n(myCat)`, pass host `Themes`/`Catalog`/`Renderer` via `settingsui.Options`, and embed `settingsui.RenderTab(ui.BuildState(...))` (`core.Node`).
+   - **Embed in Host `GoUILib/v4` App:** Call `settingsui.RegisterI18n(myCat)`, pass host `Themes`/`Catalog`/`Renderer` (or v4 `CSPNonce`, `StaticCSSURL`/`SRI`, `OnlyThemes`, `FontCSS`) via `settingsui.Options`, and embed `settingsui.RenderTab(ui.BuildState(...))` (`core.Node`).
 4. **Verify:**
    - Run `go vet ./... && go test -v ./...`.
-   - Verify rendered pages pass `GoUILib/audit.FullAudit` with 0 `FAIL` findings across `en`, `hi`, and `mr`.
+   - Verify rendered pages pass `GoUILib/v4/audit.FullAudit` with 0 `FAIL` findings across `en`, `hi`, and `mr`.

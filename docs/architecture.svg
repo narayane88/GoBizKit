@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 420" width="1120" height="420" role="img" aria-label="GoBizKit Modular Architecture Diagram">
   <rect width="1120" height="420" rx="16" fill="#f8fafc" stroke="#cbd5e1"/>
   <text x="560" y="38" text-anchor="middle" fill="#0f172a" font-family="Inter,Segoe UI,sans-serif" font-size="20" font-weight="800">GoBizKit Architecture — Clean Core / UI Separation</text>
-  <text x="560" y="60" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="13">Core SDK packages use Go stdlib only · GoUILib v2.1.0 is imported strictly inside settingsui/ for UI rendering</text>
+  <text x="560" y="60" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="13">Core SDK packages use Go stdlib only · GoUILib v4.0.0 is imported strictly inside settingsui/ for UI rendering</text>
 
   <!-- Host App Box -->
   <rect x="40" y="84" width="1040" height="58" rx="10" fill="#0f172a"/>
   <text x="560" y="110" text-anchor="middle" fill="#f8fafc" font-family="Inter,Segoe UI,sans-serif" font-size="15" font-weight="700">Your Host Go Application (Web net/http or GoUILib Desktop Window)</text>
-  <text x="560" y="130" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="12">go get github.com/narayane88/GoBizKit@v1.0.0   ·   Mount /settings/ OR embed RenderTab(state) into your own GoUILib shell</text>
+  <text x="560" y="130" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="12">go get github.com/narayane88/GoBizKit@v1.1.0   ·   Mount /settings/ OR embed RenderTab(state) into your own GoUILib/v4 shell</text>
 
   <!-- Left Core Column -->
   <rect x="40" y="166" width="660" height="146" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
@@ -42,10 +42,10 @@
   <rect x="724" y="166" width="356" height="146" rx="12" fill="#ffffff" stroke="#7c3aed" stroke-width="1.5"/>
   <text x="744" y="192" fill="#6d28d9" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="700">Reusable UI Layer (settingsui/)</text>
   <rect x="744" y="206" width="316" height="86" rx="8" fill="#f5f3ff" stroke="#c4b5fd"/>
-  <text x="902" y="230" text-anchor="middle" fill="#4c1d95" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="700">Powered by GoUILib v2.1.0</text>
+  <text x="902" y="230" text-anchor="middle" fill="#4c1d95" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="700">Powered by GoUILib v4.0.0</text>
   <text x="902" y="250" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">Overview · Email · WhatsApp (+QR) · License</text>
-  <text x="902" y="268" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">58 WCAG Themes · EN / हिन्दी / मराठी · CSRF</text>
-  <text x="902" y="286" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">Responsive 320px–4K · Mobile BottomNav</text>
+  <text x="902" y="268" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">58 Themes · 383 Icons · @layer CSS · Ctrl+K</text>
+  <text x="902" y="286" text-anchor="middle" fill="#475569" font-family="Inter,Segoe UI,sans-serif" font-size="11.5">EN / हिन्दी / मराठी · MeterBar · DensitySwitcher</text>
 
   <!-- External Services Row -->
   <g font-family="Inter,Segoe UI,sans-serif" font-size="12.5" font-weight="700">
@@ -59,7 +59,7 @@
     <text x="607" y="373" text-anchor="middle" fill="#ffffff">bizflash.in</text>
 
     <rect x="744" y="344" width="316" height="48" rx="8" fill="#6d28d9"/>
-    <text x="902" y="373" text-anchor="middle" fill="#ffffff">github.com/narayane88/GoUILib</text>
+    <text x="902" y="373" text-anchor="middle" fill="#ffffff">github.com/narayane88/GoUILib/v4</text>
   </g>
 
   <!-- Connectors -->
