@@ -6,13 +6,13 @@
   <a href="https://github.com/narayane88/GoBizKit/releases/latest"><img src="https://img.shields.io/github/v/release/narayane88/GoBizKit?color=0ea5e9&label=release&style=flat-square" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.26+" />
   <img src="https://img.shields.io/badge/Core_SDK-Pure_Stdlib-16a34a?style=flat-square" alt="Pure Stdlib Core" />
-  <img src="https://img.shields.io/badge/Settings_UI-GoUILib_v4.0.0-7c3aed?style=flat-square" alt="GoUILib v4.0.0" />
+  <img src="https://img.shields.io/badge/Settings_UI-GoUILib_v4.2.0-7c3aed?style=flat-square" alt="GoUILib v4.2.0" />
   <img src="https://img.shields.io/badge/Languages-EN_%7C_%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80_%7C_%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80-ec4899?style=flat-square" alt="EN HI MR" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=flat-square" alt="MIT License" />
 </p>
 
 <p>
-  <strong>GoBizKit</strong> is an installable Go <code>1.26+</code> library combining <strong>SMTP Email</strong>, <strong>WhatsApp Gateway (<code>wa.bizflash.in</code>)</strong>, and <strong>License &amp; AMC Management (<code>bizflash.in</code>)</strong> with <strong>AES-256-GCM encrypted persistence</strong> and modern, responsive, multilingual <strong>reusable settings pages</strong> powered by <a href="https://github.com/narayane88/GoUILib/releases/tag/v4.0.0">GoUILib v4.0.0</a>.
+  <strong>GoBizKit</strong> is an installable Go <code>1.26+</code> library combining <strong>SMTP Email</strong>, <strong>WhatsApp Gateway (<code>wa.bizflash.in</code>)</strong>, and <strong>License &amp; AMC Management (<code>bizflash.in</code>)</strong> with <strong>AES-256-GCM encrypted persistence</strong> and modern, responsive, multilingual <strong>reusable settings pages</strong> powered by <a href="https://github.com/narayane88/GoUILib/releases/tag/v4.2.0">GoUILib v4.2.0</a>.
 </p>
 
 <p>
@@ -31,10 +31,10 @@
 
 ## Install
 
-Requires **Go `1.26+`**. Core packages (`config`, `store`, `email`, `whatsapp`, `licensing`) use the **Go standard library only**. `github.com/narayane88/GoUILib/v4` (`v4.0.0`) is imported **strictly inside `settingsui/`** for UI rendering — never vendored or copied — so your project continues using `GoUILib/v4` directly.
+Requires **Go `1.26+`**. Core packages (`config`, `store`, `email`, `whatsapp`, `licensing`) use the **Go standard library only**. `github.com/narayane88/GoUILib/v4` (`v4.2.0`) is imported **strictly inside `settingsui/`** for UI rendering — never vendored or copied — so your project continues using `GoUILib/v4` directly.
 
 ```bash
-go get github.com/narayane88/GoBizKit@v1.1.0
+go get github.com/narayane88/GoBizKit@v1.1.1
 ```
 
 ---

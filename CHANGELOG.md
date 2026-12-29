@@ -4,6 +4,12 @@ All notable changes to **GoBizKit** (`github.com/narayane88/GoBizKit`) are docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.1.1] - 2026-12-29
+
+### Upgraded — GoUILib `v4.2.0`
+- Upgraded `settingsui/` dependency to `github.com/narayane88/GoUILib/v4 v4.2.0` (includes 12 Accounting & ERP icons, NumberInput full-width stepper fix, and pure-Go ISO/IEC 15417 Code 128B SVG `data.Barcode` & `data.BarcodeLabel`).
+- Updated `README.md` release install snippet and badges.
+
 ## [v1.1.0] - 2026-12-29
 
 ### Upgraded — GoUILib `v4.0.0` (`github.com/narayane88/GoUILib/v4`)
