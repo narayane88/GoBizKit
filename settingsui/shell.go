@@ -68,8 +68,8 @@ func (u *UI) RenderShell(st PageState) core.Node {
 		sidebarFooter := layout.VStack(layout.StackProps{Gap: "0.6rem"},
 			composite.DensitySwitcher(),
 			layout.VStack(layout.StackProps{Gap: "0.15rem"},
-				typography.Caption("GoBizKit v1.1.0"),
-				typography.Caption("UI: GoUILib v4.0.0"),
+				typography.Caption("GoBizKit v1.2.0"),
+				typography.Caption("UI: GoUILib v4.2.0"),
 			),
 		)
 

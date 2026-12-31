@@ -9,7 +9,7 @@ Use this skill when adding **Email (SMTP)**, **WhatsApp (`wa.bizflash.in`)**, **
 
 ## Install
 ```bash
-go get github.com/narayane88/GoBizKit@v1.1.0
+go get github.com/narayane88/GoBizKit@v1.2.0
 ```
 
 ## Integration Workflow
@@ -18,7 +18,7 @@ go get github.com/narayane88/GoBizKit@v1.1.0
    - Create `kit, err := gobizkit.New(ctx, gobizkit.Options{Store: st, LicenseSigningSecret: secret})`.
 2. **Use Headless Core SDKs Anywhere (Zero UI Dependency):**
    - **Email:** `kit.Email().Send(ctx, email.Message{...})` or `kit.Email().SendTemplate(ctx, to, "license_key", data)`.
-   - **WhatsApp (`wa.bizflash.in`):** `kit.WhatsApp().SendText(ctx, phone, msg)`, `SendMessage`, `SendBulk`, `AddDevice`, `GetDeviceQR`, `CheckWhatsApp`, `GetSubscription`. Always pass `deviceName` (never `deviceId`) for sends.
+   - **WhatsApp (`wa.bizflash.in`):** `kit.WhatsApp().SendText`, `SendMessage`, `SendDocument`, `SendBulk`, `AddDevice`, `GetDeviceQR`, `GetDeviceSettings`/`UpdateDeviceSettings`/`TestDeviceWebhook`, `VerifyWebhookRequest`, `MarkMessagesRead`, `SendInteractive`/`SendPoll`/`SendLocation`, `MessageAction`/`ReactToMessage`, `Groups*`, `Newsletters*`, `Business*`, `Privacy*`, `Identity*`, `CheckWhatsApp`, `GetSubscription`. Always pass `deviceName` (never `deviceId`) for sends.
    - **Licensing (`bizflash.in`):** `kit.License().Activate(...)`, `Validate(...)`, `HasFeature("FEAT_...")`, `IsAMCActive()`, and `licensing.RequireFeature(...)` middleware.
 3. **Mount or Embed Reusable Settings Pages (`settingsui/`):**
    - **Quick Mount:** `mux.Handle("/settings/", adminAuthMiddleware(settingsui.New(kit).Handler()))`.

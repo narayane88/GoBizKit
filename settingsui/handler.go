@@ -195,6 +195,10 @@ func (u *UI) Handler() http.Handler {
 			u.handleAPIWhatsAppSendTest(w, r)
 		case r.Method == http.MethodPost && rel == "/api/whatsapp/check-number":
 			u.handleAPIWhatsAppCheckNumber(w, r)
+		case r.Method == http.MethodPost && rel == "/api/whatsapp/settings/sync":
+			u.handleAPIWhatsAppSyncSettings(w, r)
+		case r.Method == http.MethodPost && rel == "/api/whatsapp/webhook/test":
+			u.handleAPIWhatsAppTestWebhook(w, r)
 		case r.Method == http.MethodPost && rel == "/api/license/activate":
 			u.handleAPILicenseActivate(w, r)
 		case r.Method == http.MethodPost && rel == "/api/license/validate":
@@ -301,6 +305,13 @@ func (u *UI) handleSaveWhatsApp(w http.ResponseWriter, r *http.Request) {
 		s.WhatsApp.DefaultDeviceName = r.FormValue("defaultDeviceName")
 		s.WhatsApp.DefaultServerID = r.FormValue("defaultServerId")
 		s.WhatsApp.DefaultCountryCode = r.FormValue("defaultCountryCode")
+		s.WhatsApp.AutoMarkRead = r.FormValue("autoMarkRead") != ""
+		s.WhatsApp.WebhookURL = r.FormValue("webhookUrl")
+		if r.FormValue("clearWebhookSecret") == "1" {
+			s.WhatsApp.WebhookSecret = ""
+		} else if ws := strings.TrimSpace(r.FormValue("webhookSecret")); ws != "" {
+			s.WhatsApp.WebhookSecret = ws
+		}
 		if t, err := strconv.Atoi(r.FormValue("timeoutSeconds")); err == nil && t > 0 {
 			s.WhatsApp.TimeoutSeconds = t
 		}
@@ -548,6 +559,67 @@ func (u *UI) handleAPIWhatsAppCheckNumber(w http.ResponseWriter, r *http.Request
 		"isOnWhatsApp":    res.IsOnWhatsApp,
 		"jid":             res.JID,
 		"businessAccount": res.BusinessAccount,
+	})
+}
+
+func (u *UI) handleAPIWhatsAppSyncSettings(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	var req struct {
+		DeviceName string `json:"deviceName"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	cfg := u.kit.Settings().WhatsApp
+	autoRead := cfg.AutoMarkRead
+	whURL := cfg.WebhookURL
+	upd := whatsapp.UpdateDeviceSettingsRequest{
+		AutoMarkRead: &autoRead,
+		WebhookURL:   &whURL,
+	}
+	if cfg.WebhookSecret != "" {
+		sec := cfg.WebhookSecret
+		upd.WebhookSecret = &sec
+	}
+	res, err := u.kit.WhatsApp().UpdateDeviceSettings(r.Context(), req.DeviceName, upd)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":               true,
+		"deviceId":         res.DeviceID,
+		"deviceName":       res.DeviceName,
+		"autoMarkRead":     res.AutoMarkRead,
+		"webhookUrl":       res.WebhookURL,
+		"hasWebhookSecret": res.HasWebhookSecret,
+		"syncedToServer":   res.SyncedToServer,
+		"serverError":      res.ServerError,
+	})
+}
+
+func (u *UI) handleAPIWhatsAppTestWebhook(w http.ResponseWriter, r *http.Request) {
+	if !u.verifyCSRF(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "invalid CSRF token"})
+		return
+	}
+	var req struct {
+		DeviceName string `json:"deviceName"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	res, err := u.kit.WhatsApp().TestDeviceWebhook(r.Context(), req.DeviceName)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"success":    res.Success,
+		"targetUrl":  res.TargetURL,
+		"statusCode": res.StatusCode,
+		"latencyMs":  res.LatencyMs,
+		"error":      res.Error,
 	})
 }
 

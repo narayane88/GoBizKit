@@ -110,6 +110,9 @@ func encryptSettings(s *config.Settings, key []byte) error {
 	if s.WhatsApp.APIKey, err = EncryptString(s.WhatsApp.APIKey, key); err != nil {
 		return fmt.Errorf("store: encrypt whatsapp api key: %w", err)
 	}
+	if s.WhatsApp.WebhookSecret, err = EncryptString(s.WhatsApp.WebhookSecret, key); err != nil {
+		return fmt.Errorf("store: encrypt whatsapp webhook secret: %w", err)
+	}
 	if s.License.LicenseKey, err = EncryptString(s.License.LicenseKey, key); err != nil {
 		return fmt.Errorf("store: encrypt license key: %w", err)
 	}
@@ -123,6 +126,9 @@ func decryptSettings(s *config.Settings, key []byte) error {
 	}
 	if s.WhatsApp.APIKey, err = DecryptString(s.WhatsApp.APIKey, key); err != nil {
 		return fmt.Errorf("store: decrypt whatsapp api key: %w", err)
+	}
+	if s.WhatsApp.WebhookSecret, err = DecryptString(s.WhatsApp.WebhookSecret, key); err != nil {
+		return fmt.Errorf("store: decrypt whatsapp webhook secret: %w", err)
 	}
 	if s.License.LicenseKey, err = DecryptString(s.License.LicenseKey, key); err != nil {
 		return fmt.Errorf("store: decrypt license key: %w", err)

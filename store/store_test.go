@@ -31,6 +31,7 @@ func TestFileStoreEncryptionAndRoundTrip(t *testing.T) {
 	def.Email.Password = "smtp-secret-123"
 	def.WhatsApp.Enabled = true
 	def.WhatsApp.APIKey = "wa_live_secret_999"
+	def.WhatsApp.WebhookSecret = "whsec_secret_888"
 	def.License.Enabled = true
 	def.License.LicenseKey = "LIC-ABCD-1234-EFGH"
 
@@ -43,7 +44,7 @@ func TestFileStoreEncryptionAndRoundTrip(t *testing.T) {
 		t.Fatalf("ReadFile: %v", err)
 	}
 	rawStr := string(raw)
-	for _, secret := range []string{"smtp-secret-123", "wa_live_secret_999", "LIC-ABCD-1234-EFGH"} {
+	for _, secret := range []string{"smtp-secret-123", "wa_live_secret_999", "whsec_secret_888", "LIC-ABCD-1234-EFGH"} {
 		if strings.Contains(rawStr, secret) {
 			t.Fatalf("plaintext secret %q leaked into stored file", secret)
 		}
@@ -58,6 +59,7 @@ func TestFileStoreEncryptionAndRoundTrip(t *testing.T) {
 	}
 	if loaded.Email.Password != "smtp-secret-123" ||
 		loaded.WhatsApp.APIKey != "wa_live_secret_999" ||
+		loaded.WhatsApp.WebhookSecret != "whsec_secret_888" ||
 		loaded.License.LicenseKey != "LIC-ABCD-1234-EFGH" {
 		t.Fatalf("decrypted secrets did not round-trip accurately")
 	}

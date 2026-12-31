@@ -17,7 +17,7 @@
   <rect width="1200" height="320" rx="18" fill="url(#bg)"/>
   <rect width="1200" height="320" rx="18" fill="url(#grid)"/>
   <rect x="44" y="42" width="142" height="28" rx="14" fill="#38bdf8" fill-opacity="0.16" stroke="#38bdf8" stroke-opacity="0.4"/>
-  <text x="115" y="61" text-anchor="middle" fill="#7dd3fc" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="13" font-weight="700">GO 1.26+ · v1.1.0</text>
+  <text x="115" y="61" text-anchor="middle" fill="#7dd3fc" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="13" font-weight="700">GO 1.26+ · v1.2.0</text>
   <text x="44" y="132" fill="#f8fafc" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="52" font-weight="800" letter-spacing="-1">GoBizKit</text>
   <rect x="44" y="148" width="230" height="4" rx="2" fill="url(#accent)"/>
   <text x="44" y="186" fill="#cbd5e1" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="20" font-weight="500">Installable Go Library for Email (SMTP), WhatsApp (wa.bizflash.in),</text>
@@ -50,7 +50,7 @@
     <circle cx="28" cy="116" r="14" fill="#22c55e" fill-opacity="0.18"/>
     <text x="28" y="121" text-anchor="middle" fill="#4ade80" font-family="monospace" font-size="13" font-weight="700">WA</text>
     <text x="56" y="111" fill="#f8fafc" font-family="Inter,Segoe UI,sans-serif" font-size="15" font-weight="700">whatsapp/</text>
-    <text x="56" y="131" fill="#94a3b8" font-family="Inter,Segoe UI,sans-serif" font-size="12">wa.bizflash.in · 11 Endpoints · E.164</text>
+    <text x="56" y="131" fill="#94a3b8" font-family="Inter,Segoe UI,sans-serif" font-size="12">wa.bizflash.in · 21 Endpoints · Webhooks</text>
 
     <rect y="164" width="296" height="68" rx="12" fill="#0f172a" fill-opacity="0.9" stroke="#818cf8" stroke-opacity="0.45"/>
     <circle cx="28" cy="198" r="14" fill="#818cf8" fill-opacity="0.18"/>

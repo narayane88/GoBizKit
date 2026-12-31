@@ -344,6 +344,26 @@ func ClientScript(basePath string) string {
           cres.jid ? ("JID: " + cres.jid + (cres.businessAccount ? " · Business Account" : "")) : ""
         );
         if (cres.isOnWhatsApp) confirmPulse(btn, "Number is registered on WhatsApp");
+      } else if (action === "wa-sync-settings") {
+        var sdev = (document.getElementById("wa-webhook-device") || document.getElementById("wa-default-device") || {}).value || "";
+        var sres = await postJSON("/api/whatsapp/settings/sync", { deviceName: sdev });
+        setStatusBox("gbk-wa-result", true, "Device Settings Synced",
+          "Device: " + (sres.deviceName || sdev || "default") +
+          " · autoMarkRead=" + String(Boolean(sres.autoMarkRead)) +
+          (sres.webhookUrl ? (" · Webhook: " + sres.webhookUrl) : " · No external webhook") +
+          (sres.serverError ? (" · Warning: " + sres.serverError) : "")
+        );
+        confirmPulse(btn, "WhatsApp device settings synced");
+      } else if (action === "wa-test-webhook") {
+        var tdev = (document.getElementById("wa-webhook-device") || document.getElementById("wa-default-device") || {}).value || "";
+        var tres = await postJSON("/api/whatsapp/webhook/test", { deviceName: tdev });
+        setStatusBox("gbk-wa-result", Boolean(tres.success),
+          tres.success ? ("Webhook Ping Delivered (HTTP " + (tres.statusCode || 200) + ")") : "Webhook Ping Failed",
+          (tres.targetUrl ? ("Target: " + tres.targetUrl) : "") +
+          (tres.latencyMs != null ? (" · Latency: " + tres.latencyMs + "ms") : "") +
+          (tres.error ? (" · " + tres.error) : "")
+        );
+        if (tres.success) confirmPulse(btn, "Webhook test ping delivered");
       } else if (action === "lic-activate") {
         var ares = await postJSON("/api/license/activate", {});
         setStatusBox("gbk-lic-result", true, "Device Activated", ares.message || "License activated on this machine.");

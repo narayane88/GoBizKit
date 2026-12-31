@@ -34,7 +34,7 @@
 Requires **Go `1.26+`**. Core packages (`config`, `store`, `email`, `whatsapp`, `licensing`) use the **Go standard library only**. `github.com/narayane88/GoUILib/v4` (`v4.2.0`) is imported **strictly inside `settingsui/`** for UI rendering — never vendored or copied — so your project continues using `GoUILib/v4` directly.
 
 ```bash
-go get github.com/narayane88/GoBizKit@v1.1.1
+go get github.com/narayane88/GoBizKit@v1.2.0
 ```
 
 ---
@@ -84,9 +84,9 @@ Compact `LanguageIconMenu` + `ThemeIconMenu`, Devanagari numeral toggle (`०-�
 | `github.com/narayane88/GoBizKit/config` | Stdlib only | Typed `Settings`, `EmailConfig`, `WhatsAppConfig`, `LicenseConfig`, validation & secret masking |
 | `github.com/narayane88/GoBizKit/store` | Stdlib only | Pluggable `Store` interface, AES-256-GCM `FileStore`, `database/sql` `SQLStore`, `MemoryStore` |
 | `github.com/narayane88/GoBizKit/email` | Stdlib only | Pure Go SMTP (STARTTLS/SMTPS/Plain, AUTH PLAIN/LOGIN), MIME + attachments, UTF-8/Devanagari subjects, 6 templates |
-| `github.com/narayane88/GoBizKit/whatsapp` | Stdlib only | Complete `wa.bizflash.in` `/api/v1/*` client (all 11 endpoints), E.164 phone normalizer, structured `*APIError` |
+| `github.com/narayane88/GoBizKit/whatsapp` | Stdlib only | Complete `wa.bizflash.in` `/api/v1/*` client (all 21 endpoints: devices, QR, send/bulk/queue/history, domain webhooks + HMAC verification, read receipts, interactive messages, actions, groups, newsletters, business, privacy, identity), E.164 normalizer |
 | `github.com/narayane88/GoBizKit/licensing` | Stdlib only | Complete `bizflash.in` client (`/api/licenses/*` & `/api/v1/validate`), zero-CGo `MachineID()`, `HasFeature("FEAT_*")`, AMC helpers, HMAC-signed offline grace cache, HTTP middlewares |
-| `github.com/narayane88/GoBizKit/settingsui` | `GoUILib/v4@v4.0.0` | Reusable standalone `http.Handler` + embeddable `core.Node` panels (`OverviewPanel`, `EmailPanel`, `WhatsAppPanel`, `LicensePanel`), `Ctrl+K` CommandPalette, `DensitySwitcher`, `charts.MeterBar`, CSRF, CSP/SRI options, EN/HI/MR i18n |
+| `github.com/narayane88/GoBizKit/settingsui` | `GoUILib/v4@v4.2.0` | Reusable standalone `http.Handler` + embeddable `core.Node` panels (`OverviewPanel`, `EmailPanel`, `WhatsAppPanel`, `LicensePanel`), `Ctrl+K` CommandPalette, `DensitySwitcher`, `charts.MeterBar`, CSRF, CSP/SRI options, EN/HI/MR i18n |
 
 ---
 

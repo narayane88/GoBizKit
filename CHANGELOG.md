@@ -4,6 +4,28 @@ All notable changes to **GoBizKit** (`github.com/narayane88/GoBizKit`) are docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.2.0] - 2026-12-31
+
+### Added — Full HyperMeow v2 WhatsApp Endpoints, Domain Webhooks & Read-Receipt Control
+- **Device Settings & Real-Time Domain Webhooks (`whatsapp/webhooks.go`, `config/`, `store/`)**:
+  - Added `AutoMarkRead`, `WebhookURL`, and encrypted `WebhookSecret` (`AES-256-GCM` in `FileStore` / `SQLStore`) to `config.WhatsAppConfig` and `whatsapp.AddDeviceRequest` / `whatsapp.Device`.
+  - Added `GetDeviceSettings` (`GET /api/v1/devices/{id}/settings`), `UpdateDeviceSettings` (`PUT /api/v1/devices/{id}/settings`), and `TestDeviceWebhook` (`POST /api/v1/devices/{id}/webhook/test`).
+  - Added pure-Go **`whatsapp.VerifyWebhookSignature`** and **`whatsapp.VerifyWebhookRequest`** for verifying HyperMeow v2 `X-Webhook-Signature: sha256=<hex>` HMAC-SHA256 payloads (`device.registered`, `connection.update`, `message.received`, `message.status`, `account.disconnected`, `webhook.test`).
+- **Manual Read Receipts, Interactive Messages & Actions (`whatsapp/features_messages.go`)**:
+  - `MarkMessagesRead` (`POST /api/v1/messages/read` — `"read"`, `"played"`, `"read-self"`).
+  - `SendInteractive` (`POST /api/v1/messages/interactive` — all 13 HyperMeow types: `poll`, `buttons`, `hydratedButtons`, `list`, `carousel`, `flow`, `address`, `order`, `product`, `productList`, `sticker`, `phoneConsent`, `location`) + helpers `SendPoll`, `SendLocation`, `SendButtons`, `SendList`.
+  - `MessageAction` (`POST /api/v1/messages/actions` — all 9 actions: `react`, `edit`, `revoke`, `presence`, `subscribe-presence`, `disappearing`, `status-message`, `status-privacy`, `reject-call`) + helpers `ReactToMessage`, `EditMessage`, `RevokeMessage`, `SendPresence`, `SetDisappearing`.
+- **Groups, Newsletters, Business, Privacy & Identity (`whatsapp/features_domains.go`)**:
+  - **Groups (`GET/POST /api/v1/groups`)**: `GroupsQuery`, `GroupsAction`, `ListGroups`, `GetGroupInfo`, `GetGroupInviteLink`, `CreateGroup`, `UpdateGroupParticipants`, `LeaveGroup`.
+  - **Newsletters / Channels (`GET/POST /api/v1/newsletters`)**: `NewslettersQuery`, `NewslettersAction`, `ListNewsletters`, `FollowNewsletter`, `UnfollowNewsletter`.
+  - **Business & Catalog (`GET/POST /api/v1/business`)**: `BusinessQuery`, `BusinessAction`, `GetBusinessProfile`, `GetBusinessCatalog`.
+  - **Privacy & Blocklist (`GET/POST /api/v1/privacy`)**: `PrivacyQuery`, `PrivacyAction`, `GetPrivacySettings`, `GetBlocklist`, `BlockUser`, `UnblockUser`.
+  - **Identity & Profile (`GET/POST /api/v1/identity`)**: `IdentityQuery`, `IdentityAction`, `ResolveLID`, `GetProfilePicture`, `GetQRLink`.
+- **WhatsApp Settings UI (`settingsui/`)**:
+  - Added Domain Webhook URL, masked HMAC-SHA256 Webhook Secret, and `autoMarkRead` switch inside **Advanced Options** on the WhatsApp page.
+  - Added **Webhooks & v2** diagnostics tab with live **Sync Device Settings** (`POST /api/whatsapp/settings/sync`), **Test Webhook Ping** (`POST /api/whatsapp/webhook/test`), and HyperMeow v2 endpoint reference table.
+  - Added 3 new i18n keys (`bizkit.wa.webhookTab`, `bizkit.wa.testWebhook`, `bizkit.wa.syncSettings`) across `en`, `hi`, and `mr` with 100% parity.
+
 ## [v1.1.1] - 2026-12-29
 
 ### Upgraded — GoUILib `v4.2.0`

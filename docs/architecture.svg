@@ -6,7 +6,7 @@
   <!-- Host App Box -->
   <rect x="40" y="84" width="1040" height="58" rx="10" fill="#0f172a"/>
   <text x="560" y="110" text-anchor="middle" fill="#f8fafc" font-family="Inter,Segoe UI,sans-serif" font-size="15" font-weight="700">Your Host Go Application (Web net/http or GoUILib Desktop Window)</text>
-  <text x="560" y="130" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="12">go get github.com/narayane88/GoBizKit@v1.1.0   ·   Mount /settings/ OR embed RenderTab(state) into your own GoUILib/v4 shell</text>
+  <text x="560" y="130" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="12">go get github.com/narayane88/GoBizKit@v1.2.0   ·   Mount /settings/ OR embed RenderTab(state) into your own GoUILib/v4 shell</text>
 
   <!-- Left Core Column -->
   <rect x="40" y="166" width="660" height="146" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
@@ -27,9 +27,9 @@
 
     <rect x="376" y="206" width="146" height="86" rx="8" fill="#f0fdf4" stroke="#86efac"/>
     <text x="449" y="232" text-anchor="middle" fill="#14532d" font-size="13" font-weight="700">whatsapp/</text>
-    <text x="449" y="252" text-anchor="middle" fill="#475569" font-size="11">All 11 /api/v1/* APIs</text>
-    <text x="449" y="268" text-anchor="middle" fill="#475569" font-size="11">Devices + Live QR</text>
-    <text x="449" y="284" text-anchor="middle" fill="#475569" font-size="11">Bulk + Queue + E.164</text>
+    <text x="449" y="252" text-anchor="middle" fill="#475569" font-size="11">All 21 /api/v1/* APIs</text>
+    <text x="449" y="268" text-anchor="middle" fill="#475569" font-size="11">Webhooks + QR + Read</text>
+    <text x="449" y="284" text-anchor="middle" fill="#475569" font-size="11">Groups · Biz · Polls</text>
 
     <rect x="534" y="206" width="146" height="86" rx="8" fill="#eef2ff" stroke="#a5b4fc"/>
     <text x="607" y="232" text-anchor="middle" fill="#312e81" font-size="13" font-weight="700">licensing/</text>

@@ -80,6 +80,16 @@ func (c *Client) AddDevice(ctx context.Context, req AddDeviceRequest) (*AddDevic
 	if req.ServerID == "" && c.cfg.DefaultServerID != "" {
 		req.ServerID = c.cfg.DefaultServerID
 	}
+	if req.AutoMarkRead == nil && c.cfg.AutoMarkRead {
+		v := true
+		req.AutoMarkRead = &v
+	}
+	if req.WebhookURL == "" && c.cfg.WebhookURL != "" {
+		req.WebhookURL = c.cfg.WebhookURL
+	}
+	if req.WebhookSecret == "" && c.cfg.WebhookSecret != "" {
+		req.WebhookSecret = c.cfg.WebhookSecret
+	}
 	var out AddDeviceResult
 	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/devices/add", req, &out); err != nil {
 		return nil, err

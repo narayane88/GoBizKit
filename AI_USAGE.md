@@ -7,7 +7,7 @@ Use this file as context when asking any AI coding assistant (Antigravity, Claud
 ## 1. Install & Module Boundary
 
 ```bash
-go get github.com/narayane88/GoBizKit@v1.1.0
+go get github.com/narayane88/GoBizKit@v1.2.0
 ```
 
 - **Module Path:** `github.com/narayane88/GoBizKit`
@@ -24,7 +24,7 @@ go get github.com/narayane88/GoBizKit@v1.1.0
 | `github.com/narayane88/GoBizKit/config` | `DefaultSettings()`, `Settings`, `EmailConfig`, `WhatsAppConfig`, `LicenseConfig`, `MaskSecret()` |
 | `github.com/narayane88/GoBizKit/store` | `Store` interface, `NewFileStore(path, secret)`, `NewSQLStore(db, SQLOptions)`, `NewMemoryStore(initial)` |
 | `github.com/narayane88/GoBizKit/email` | `NewClient(cfg)`, `Client.Send()`, `Client.SendTemplate()`, `Client.TestConnection()`, `Client.SendTest()`, `Client.Templates().Register()` |
-| `github.com/narayane88/GoBizKit/whatsapp` | `NewClient(cfg)`, `AddDevice`, `EnsureDevice`, `GenerateDeviceName`, `ResolveDeviceName`, `ListDevices`, `GetDevice`, `GetDeviceQR`, `GetDeviceQRImage`, `DeleteDevice`, `SendMessage`, `SendText`, `SendDocument`, `SendBulk`, `GetQueue`, `CancelQueue`, `GetHistory`, `CheckWhatsApp`, `ListServers`, `GetSubscription`, `NormalizePhone` |
+| `github.com/narayane88/GoBizKit/whatsapp` | `NewClient(cfg)`, `AddDevice`, `EnsureDevice`, `GenerateDeviceName`, `ResolveDeviceName`, `ListDevices`, `GetDevice`, `GetDeviceQR`, `GetDeviceQRImage`, `DeleteDevice`, `GetDeviceSettings`, `UpdateDeviceSettings`, `TestDeviceWebhook`, `VerifyWebhookSignature`, `VerifyWebhookRequest`, `SendMessage`, `SendText`, `SendDocument`, `SendBulk`, `GetQueue`, `CancelQueue`, `GetHistory`, `MarkMessagesRead`, `SendInteractive`, `SendPoll`, `SendLocation`, `SendButtons`, `SendList`, `MessageAction`, `ReactToMessage`, `EditMessage`, `RevokeMessage`, `SendPresence`, `SetDisappearing`, `GroupsQuery`/`GroupsAction`, `NewslettersQuery`/`NewslettersAction`, `BusinessQuery`/`BusinessAction`, `PrivacyQuery`/`PrivacyAction`, `IdentityQuery`/`IdentityAction`, `CheckWhatsApp`, `ListServers`, `GetSubscription`, `NormalizePhone` |
 | `github.com/narayane88/GoBizKit/licensing` | `NewManager(cfg, secret, onCache)`, `NewClient(cfg)`, `MachineID()`, `Hostname()`, `Activate`, `Validate`, `Deactivate`, `HasFeature`, `IsAMCActive`, `RequireValid`, `RequireFeature` |
 | `github.com/narayane88/GoBizKit/settingsui` | `New(kit, Options)`, `UI.Handler()`, `UI.BuildState()`, `UI.RenderShell()`, `RenderTab()`, `OverviewPanel`, `EmailPanel`, `WhatsAppPanel`, `LicensePanel`, `RegisterI18n()`, `SettingsCSS`, `ClientScript()` |
 
@@ -84,6 +84,13 @@ res, err = kit.WhatsApp().SendMessage(ctx, whatsapp.SendMessageRequest{
 	Caption:     "Invoice #1042 attached",
 	MessageType: "document",
 })
+
+// Interactive poll, reactions, manual read receipts & webhook verification
+_, err = kit.WhatsApp().SendPoll(ctx, "+919960589622", "Delivery slot?", []string{"Morning", "Evening"}, 1)
+_, err = kit.WhatsApp().MarkMessagesRead(ctx, whatsapp.MarkReadRequest{
+	Chat: "919960589622@s.whatsapp.net", MessageIDs: []string{"3EB0C767"}, ReceiptType: "read",
+})
+_, ev, err := whatsapp.VerifyWebhookRequest(r, kit.Settings().WhatsApp.WebhookSecret)
 ```
 
 ### D. License Manager (`bizflash.in`) — Activate, Feature Gate & AMC

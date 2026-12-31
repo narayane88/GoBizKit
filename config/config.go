@@ -50,6 +50,9 @@ type WhatsAppConfig struct {
 	DefaultDeviceName  string `json:"defaultDeviceName"`
 	DefaultServerID    string `json:"defaultServerId,omitempty"`
 	DefaultCountryCode string `json:"defaultCountryCode,omitempty"`
+	AutoMarkRead       bool   `json:"autoMarkRead,omitempty"`
+	WebhookURL         string `json:"webhookUrl,omitempty"`
+	WebhookSecret      string `json:"webhookSecret,omitempty"`
 	TimeoutSeconds     int    `json:"timeoutSeconds,omitempty"`
 }
 
@@ -140,6 +143,8 @@ func (s *Settings) Normalize() {
 	s.WhatsApp.DefaultDeviceName = strings.TrimSpace(s.WhatsApp.DefaultDeviceName)
 	s.WhatsApp.DefaultServerID = strings.TrimSpace(s.WhatsApp.DefaultServerID)
 	s.WhatsApp.DefaultCountryCode = strings.TrimSpace(s.WhatsApp.DefaultCountryCode)
+	s.WhatsApp.WebhookURL = strings.TrimSpace(s.WhatsApp.WebhookURL)
+	s.WhatsApp.WebhookSecret = strings.TrimSpace(s.WhatsApp.WebhookSecret)
 	if s.WhatsApp.DefaultCountryCode == "" {
 		s.WhatsApp.DefaultCountryCode = "+91"
 	} else if !strings.HasPrefix(s.WhatsApp.DefaultCountryCode, "+") {
@@ -204,6 +209,11 @@ func (c WhatsAppConfig) Validate() error {
 	if strings.TrimSpace(c.APIKey) == "" {
 		return errors.New("whatsapp: API key is required")
 	}
+	if strings.TrimSpace(c.WebhookURL) != "" {
+		if err := validateHTTPURL(c.WebhookURL, "whatsapp webhook URL"); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -243,6 +253,9 @@ func (c EmailConfig) HasPassword() bool { return strings.TrimSpace(c.Password) !
 
 // HasAPIKey reports whether a WhatsApp Bearer API key is configured.
 func (c WhatsAppConfig) HasAPIKey() bool { return strings.TrimSpace(c.APIKey) != "" }
+
+// HasWebhookSecret reports whether a WhatsApp webhook HMAC signing secret is configured.
+func (c WhatsAppConfig) HasWebhookSecret() bool { return strings.TrimSpace(c.WebhookSecret) != "" }
 
 // HasLicenseKey reports whether a license key is configured.
 func (c LicenseConfig) HasLicenseKey() bool { return strings.TrimSpace(c.LicenseKey) != "" }

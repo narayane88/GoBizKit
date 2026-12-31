@@ -104,9 +104,15 @@ func (c *Client) doJSON(ctx context.Context, method, path string, reqBody any, o
 		return &APIError{StatusCode: resp.StatusCode, Message: msg, RawBody: string(raw)}
 	}
 
-	if out != nil && len(env.Data) > 0 && string(env.Data) != "null" {
-		if err := json.Unmarshal(env.Data, out); err != nil {
-			return fmt.Errorf("whatsapp: decode data: %w", err)
+	if out != nil {
+		if len(env.Data) > 0 && string(env.Data) != "null" {
+			if err := json.Unmarshal(env.Data, out); err != nil {
+				return fmt.Errorf("whatsapp: decode data: %w", err)
+			}
+		} else {
+			if err := json.Unmarshal(raw, out); err != nil {
+				return fmt.Errorf("whatsapp: decode response body: %w", err)
+			}
 		}
 	}
 	return nil

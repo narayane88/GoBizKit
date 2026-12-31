@@ -24,6 +24,7 @@ func TestSettingsUIAuditAndSecretMasking(t *testing.T) {
 	initial.Email.FromEmail = "noreply@bizflash.in"
 	initial.Email.Password = "ULTRA_SECRET_SMTP_PASS"
 	initial.WhatsApp.APIKey = ""
+	initial.WhatsApp.WebhookSecret = "ULTRA_SECRET_WH_SIGNING"
 	initial.License.LicenseKey = "ULTRA_SECRET_LIC_KEY"
 
 	kit, err := gobizkit.New(context.Background(), gobizkit.Options{
@@ -55,7 +56,7 @@ func TestSettingsUIAuditAndSecretMasking(t *testing.T) {
 				t.Fatalf("GET tab=%s lang=%s: got HTTP %d", tab, lang, rr.Code)
 			}
 			html := rr.Body.String()
-			if strings.Contains(html, "ULTRA_SECRET_SMTP_PASS") || strings.Contains(html, "ULTRA_SECRET_LIC_KEY") {
+			if strings.Contains(html, "ULTRA_SECRET_SMTP_PASS") || strings.Contains(html, "ULTRA_SECRET_LIC_KEY") || strings.Contains(html, "ULTRA_SECRET_WH_SIGNING") {
 				t.Fatalf("tab=%s leaked raw secret into HTML response!", tab)
 			}
 			if !strings.Contains(html, "gbk-cmd-palette") || !strings.Contains(html, "ui-skip-link") {

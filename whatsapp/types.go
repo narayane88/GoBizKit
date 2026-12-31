@@ -53,10 +53,13 @@ func (q *QRCode) DataURI() string {
 
 // AddDeviceRequest configures POST /api/v1/devices/add.
 type AddDeviceRequest struct {
-	DeviceName  string `json:"deviceName"`
-	ServerID    string `json:"serverId,omitempty"`
-	PhoneNumber string `json:"phoneNumber,omitempty"`
-	Description string `json:"description,omitempty"`
+	DeviceName    string `json:"deviceName"`
+	ServerID      string `json:"serverId,omitempty"`
+	PhoneNumber   string `json:"phoneNumber,omitempty"`
+	Description   string `json:"description,omitempty"`
+	AutoMarkRead  *bool  `json:"autoMarkRead,omitempty"`
+	WebhookURL    string `json:"webhookUrl,omitempty"`
+	WebhookSecret string `json:"webhookSecret,omitempty"`
 }
 
 // AddDeviceResult represents the data field from POST /api/v1/devices/add.
@@ -73,19 +76,22 @@ type AddDeviceResult struct {
 
 // Device represents a WhatsApp device returned by GET /api/v1/devices and GET /api/v1/devices/{id}.
 type Device struct {
-	ID           string `json:"id"`
-	DeviceID     string `json:"deviceId,omitempty"`
-	Name         string `json:"name"`
-	DeviceName   string `json:"deviceName"`
-	PhoneNumber  string `json:"phoneNumber,omitempty"`
-	Status       string `json:"status"`
-	LastActivity string `json:"lastActivity,omitempty"`
-	MessageCount int    `json:"messageCount,omitempty"`
-	ServerID     string `json:"serverId,omitempty"`
-	ServerName   string `json:"serverName,omitempty"`
-	ServerURL    string `json:"serverUrl,omitempty"`
-	CreatedAt    string `json:"createdAt,omitempty"`
-	UpdatedAt    string `json:"updatedAt,omitempty"`
+	ID               string `json:"id"`
+	DeviceID         string `json:"deviceId,omitempty"`
+	Name             string `json:"name"`
+	DeviceName       string `json:"deviceName"`
+	PhoneNumber      string `json:"phoneNumber,omitempty"`
+	Status           string `json:"status"`
+	AutoMarkRead     bool   `json:"autoMarkRead,omitempty"`
+	WebhookURL       string `json:"webhookUrl,omitempty"`
+	HasWebhookSecret bool   `json:"hasWebhookSecret,omitempty"`
+	LastActivity     string `json:"lastActivity,omitempty"`
+	MessageCount     int    `json:"messageCount,omitempty"`
+	ServerID         string `json:"serverId,omitempty"`
+	ServerName       string `json:"serverName,omitempty"`
+	ServerURL        string `json:"serverUrl,omitempty"`
+	CreatedAt        string `json:"createdAt,omitempty"`
+	UpdatedAt        string `json:"updatedAt,omitempty"`
 }
 
 // EffectiveName returns the deviceName suitable for POST /api/v1/messages/send.

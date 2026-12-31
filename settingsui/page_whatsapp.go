@@ -190,6 +190,11 @@ func WhatsAppPanel(st PageState) core.Node {
 			})
 		}
 
+		whSecretPlaceholder := "Optional HMAC-SHA256 signing secret (X-Webhook-Signature)"
+		if wa.HasWebhookSecret() {
+			whSecretPlaceholder = "Saved (" + config.MaskSecret(wa.WebhookSecret) + ")"
+		}
+
 		cfgForm := core.H("form", core.Attrs{
 			"method": "POST",
 			"action": core.SafeURL(st.BasePath + "/save/whatsapp"),
@@ -245,6 +250,19 @@ func WhatsAppPanel(st PageState) core.Node {
 				core.H("div", core.Attrs{"id": "gbk-wa-adv", "class": "ui-grow-panel", "hidden": core.BoolAttrValue},
 					layout.VStack(layout.StackProps{Gap: "0.9rem"},
 						core.H("div", core.Attrs{"class": "gbk-form-grid"},
+							forms.FormField(forms.FieldProps{ID: "wa-webhook-url", Label: "Domain Webhook URL (Real-Time Events)", Hint: "Receives device.registered, connection.update, message.received, message.status."},
+								forms.TextInput(forms.InputProps{
+									ID: "wa-webhook-url", Name: "webhookUrl", Type: "url", Value: wa.WebhookURL,
+									Placeholder: "https://yourdomain.com/api/whatsapp-webhook", IconLeft: icons.Webhook,
+									InputMode: "url", EnterKeyHint: "next",
+								}),
+							),
+							forms.FormField(forms.FieldProps{ID: "wa-webhook-secret", Label: "Webhook Signing Secret (HMAC-SHA256)", Hint: apiHint},
+								forms.PasswordInput(forms.InputProps{
+									ID: "wa-webhook-secret", Name: "webhookSecret", Value: "",
+									Placeholder: whSecretPlaceholder, EnterKeyHint: "next", AutoComplete: "new-password",
+								}),
+							),
 							forms.FormField(forms.FieldProps{ID: "wa-default-server", Label: "Preferred Server Node"},
 								forms.Select("wa-default-server", "defaultServerId", serverOpts, ""),
 							),
@@ -255,7 +273,11 @@ func WhatsAppPanel(st PageState) core.Node {
 								}),
 							),
 						),
-						core.If(wa.HasAPIKey(), forms.Checkbox("wa-clear-key", "clearApiKey", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
+						forms.Switch("wa-auto-mark-read", "autoMarkRead", "Auto-mark incoming WhatsApp messages as read (off by default — use POST /api/v1/messages/read manually)", wa.AutoMarkRead, false),
+						layout.HStack(layout.StackProps{Wrap: true, Gap: "1rem"},
+							core.If(wa.HasAPIKey(), forms.Checkbox("wa-clear-key", "clearApiKey", "1", ctx.T("bizkit.secret.clear", "Clear stored secret on save"), "", false, false)),
+							core.If(wa.HasWebhookSecret(), forms.Checkbox("wa-clear-wh-secret", "clearWebhookSecret", "1", "Clear webhook signing secret on save", "", false, false)),
+						),
 					),
 				),
 				layout.HStack(layout.StackProps{Justify: "end", Align: "center", Wrap: true, Gap: "0.75rem", Class: "ui-hick-actions"},
@@ -446,15 +468,69 @@ func WhatsAppPanel(st PageState) core.Node {
 			Rows: histRows,
 		})
 
+		webhookTab := layout.VStack(layout.StackProps{Gap: "0.9rem", Class: "ui-form-staged"},
+			core.H("div", core.Attrs{"class": "gbk-form-grid"},
+				forms.FormField(forms.FieldProps{ID: "wa-webhook-device", Label: "Target Device"},
+					forms.Select("wa-webhook-device", "webhookDevice", devOpts, ""),
+				),
+				forms.FormField(forms.FieldProps{ID: "wa-webhook-active-url", Label: "Configured Domain Webhook"},
+					forms.TextInput(forms.InputProps{
+						ID: "wa-webhook-active-url", Name: "webhookPreview", Value: fallbackDash(wa.WebhookURL),
+						IconLeft: icons.Webhook, ReadOnly: true,
+					}),
+				),
+			),
+			layout.HStack(layout.StackProps{Wrap: true, Gap: "0.6rem"},
+				buttons.Button(buttons.Props{
+					Label:    ctx.T("bizkit.wa.syncSettings", "Sync Device Settings"),
+					Variant:  buttons.VariantOutline,
+					Tone:     core.TonePrimary,
+					Size:     core.SizeSM,
+					IconLeft: icons.Refresh,
+					Disabled: !wa.HasAPIKey(),
+					Attrs:    core.Attrs{"data-gbk-action": "wa-sync-settings"},
+				}),
+				buttons.Button(buttons.Props{
+					Label:    ctx.T("bizkit.wa.testWebhook", "Test Webhook Ping"),
+					Variant:  buttons.VariantSoft,
+					Tone:     core.ToneSuccess,
+					Size:     core.SizeSM,
+					IconLeft: icons.Webhook,
+					Disabled: !wa.HasAPIKey(),
+					Attrs:    core.Attrs{"data-gbk-action": "wa-test-webhook"},
+				}),
+			),
+			data.Table(data.TableProps{
+				Compact:       true,
+				StackOnMobile: true,
+				Columns: []data.Column{
+					{Header: "HyperMeow v2 Endpoint"},
+					{Header: "GoBizKit SDK Methods"},
+				},
+				Rows: [][]core.Node{
+					{typography.Code("GET/PUT /api/v1/devices/{id}/settings"), typography.Caption("GetDeviceSettings, UpdateDeviceSettings, TestDeviceWebhook")},
+					{typography.Code("POST /api/v1/messages/read"), typography.Caption("MarkMessagesRead (manual read / played receipts)")},
+					{typography.Code("POST /api/v1/messages/interactive"), typography.Caption("SendInteractive, SendPoll, SendLocation, SendButtons, SendList")},
+					{typography.Code("POST /api/v1/messages/actions"), typography.Caption("MessageAction, ReactToMessage, EditMessage, RevokeMessage, SendPresence")},
+					{typography.Code("GET/POST /api/v1/groups"), typography.Caption("GroupsQuery, GroupsAction, ListGroups, CreateGroup, LeaveGroup")},
+					{typography.Code("GET/POST /api/v1/newsletters"), typography.Caption("NewslettersQuery, NewslettersAction, ListNewsletters, Follow/Unfollow")},
+					{typography.Code("GET/POST /api/v1/business"), typography.Caption("BusinessQuery, BusinessAction, GetBusinessProfile, GetBusinessCatalog")},
+					{typography.Code("GET/POST /api/v1/privacy"), typography.Caption("PrivacyQuery, PrivacyAction, GetPrivacySettings, BlockUser, UnblockUser")},
+					{typography.Code("GET/POST /api/v1/identity"), typography.Caption("IdentityQuery, IdentityAction, ResolveLID, GetProfilePicture, GetQRLink")},
+				},
+			}),
+		)
+
 		toolsCard := layout.Card(layout.CardProps{
 			Title:    "WhatsApp Diagnostics & Testing",
-			Subtitle: "Verify live number registration, queue test messages, and inspect delivery logs.",
+			Subtitle: "Verify live number registration, queue test messages, inspect delivery logs, and test domain webhooks.",
 			Attrs:    core.Attrs{"data-ui-reveal": "true"},
 		},
 			navigation.Tabs("gbk-wa-tools", navigation.TabsPill, []navigation.TabItem{
 				{ID: "send", Label: ctx.T("bizkit.wa.sendTest", "Send Test Message"), Icon: icons.Send, Content: sendTab, Active: true},
 				{ID: "check", Label: ctx.T("bizkit.wa.checkNum", "Check Number"), Icon: icons.CheckCircle, Content: checkTab},
 				{ID: "history", Label: ctx.T("bizkit.wa.queue", "Queue & History"), Icon: icons.Clock, Content: queueTab},
+				{ID: "webhook", Label: ctx.T("bizkit.wa.webhookTab", "Webhooks & v2"), Icon: icons.Webhook, Content: webhookTab},
 			}),
 			core.H("div", core.Attrs{"id": "gbk-wa-result", "class": "gbk-action-result", "hidden": core.BoolAttrValue}),
 		)
